@@ -1,0 +1,144 @@
+"""Writes the shared cases that hold web/stats.js and web/decode.js to the Python code.
+
+    python -m tests.make_cases
+
+tests/fixtures/ then holds the inputs with the answers Python gives. Run it after changing marker/stats.py or
+marker/decode.py; a test fails while the files are out of date.
+"""
+import json
+import random
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+
+from marker.config import SEED
+from marker.decode import Settings, average_mark, band, decide, language_scores
+from marker.stats import boot, qwk, same, smd, within
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+STATS_FILE = FIXTURES / "stats_cases.json"
+DECODE_FILE = FIXTURES / "decode_cases.json"
+
+CUTS = (1.5, 2.5, 3.5, 4.5, 5.5)
+BANDS = (2.25, 3.25, 3.75)
+PLAIN_STRETCH = ((0.0, 1.0),) * 6
+
+
+def _rounded(value):
+    # Twelve decimals are far finer than the 1e-9 the tests ask for, and don't depend on the computer's last digit.
+    return None if value is None else round(value, 12)
+
+
+def _noisy(rng: random.Random, marks: list, step, low, high) -> list:
+    return [min(high, max(low, mark + step * rng.choice((-2, -1, 0, 0, 0, 1, 2)))) for mark in marks]
+
+
+def stats_cases() -> dict:
+    rng = random.Random(SEED)
+
+    def case(name, a, b, step=1, sd=None):
+        expected = {"qwk": qwk(a, b), "smd": smd(a, b, sd), "same": same(a, b), "within": within(a, b, step)}
+        return {"name": name, "a": a, "b": b, "step": step, "sd": sd,
+                "expected": {key: _rounded(value) for key, value in expected.items()}}
+
+    cases = [
+        case("one apart throughout", [1, 2, 3, 4], [2, 3, 4, 5]),
+        case("reversed", [1, 2, 3], [3, 2, 1]),
+        case("identical", [1, 4, 6, 2], [1, 4, 6, 2]),
+        case("no spread, same value", [3, 3, 3], [3, 3, 3]),
+        case("no spread, different values", [3, 3, 3], [4, 4, 4]),
+        case("no spread in the human marks", [3, 3, 3], [2, 3, 4]),
+        case("no spread in the AI marks", [2, 3, 4], [3, 3, 3]),
+        case("no spread, decimals", [0.1, 0.1, 0.1], [0.1, 0.1, 0.1], 0.1),
+        case("one essay, same mark", [4], [4]),
+        case("one essay, different marks", [4], [2]),
+        case("decimals just a step apart", [0.4, 0.7, 1.0], [0.3, 0.8, 1.0], 0.1),
+        case("given standard deviation", [1, 2, 3], [2, 3, 4], sd=2.0),
+        case("given standard deviation of 0", [1, 2, 3], [2, 3, 4], sd=0.0),
+    ]
+    for n in (2, 3, 5, 7, 12, 30, 50, 100):
+        for name, values, step, within_step in (
+            ("marks 1 to 6", range(1, 7), 1, 1),
+            ("half steps", [x / 2 for x in range(2, 11)], 0.5, 0.5),
+            ("marks 0 to 20", range(21), 1, 1),
+            ("marks 0 to 100", range(101), 3, 5),
+            ("decimals", [x / 10 for x in range(10, 51)], 0.1, 0.1),
+        ):
+            a = [rng.choice(list(values)) for _ in range(n)]
+            b = _noisy(rng, a, step, min(values), max(values))
+            cases.append(case(f"{name}, {n} essays", a, b, within_step, sd=1.3 if n == 7 else None))
+
+    samples = []
+    for n, step, values in ((40, 1, range(1, 7)), (80, 1, range(1, 7)), (200, 1, range(1, 7)),
+                            (150, 0.5, [x / 2 for x in range(2, 11)]), (120, 2, range(21))):
+        a = [rng.choice(list(values)) for _ in range(n)]
+        b = _noisy(rng, a, step, min(values), max(values))
+        samples.append({"name": f"{n} essays, marks {min(values):g} to {max(values):g}", "a": a, "b": b,
+                        "expected": [_rounded(end) for end in boot(qwk, a, b)]})
+    return {"cases": cases, "boot": samples}
+
+
+def decode_cases() -> dict:
+    rng = random.Random(SEED)
+
+    def case(name, p, level=0.75, line=0.5, cut=False, raw=(3.0,) * 6, cuts=CUTS, stretch=PLAIN_STRETCH, bands=BANDS):
+        settings = Settings(cuts, level, line, stretch, bands)
+        decision = decide(p, settings, cut)
+        scores = language_scores(raw, stretch)
+        return {"name": name, "p": list(p), "settings": asdict(settings), "cut": cut, "raw": list(raw),
+                "expected": {"average": _rounded(average_mark(p)), "mark": decision.mark, "low": decision.low,
+                             "high": decision.high, "confidence": _rounded(decision.confidence),
+                             "handOver": decision.hand_over, "languages": list(scores),
+                             "bands": [band(score, bands) for score in scores]}}
+
+    usual = (0.02, 0.10, 0.50, 0.30, 0.07, 0.01)
+    # Sixths, quarters and eighths are exact in binary, so these sit exactly on their borders.
+    cases = [case(f"level {level}", usual, level=level) for level in (0.0, 0.5, 0.75, 0.88, 0.97, 1.0)]
+    cases += [
+        case("equal neighbours", (0, 0.25, 0.5, 0.25, 0, 0), level=0.7),
+        case("all neighbours equal", (0.125, 0.125, 0.5, 0.125, 0.125, 0), level=0.8),
+        case("total exactly at the level", (0, 0.25, 0.5, 0.25, 0, 0), level=0.75),
+        case("average exactly on a cut-off", (0, 0, 0.5, 0.5, 0, 0)),
+        case("average on the lowest cut-off", (0.5, 0.5, 0, 0, 0, 0)),
+        case("average on the highest cut-off", (0, 0, 0, 0, 0.5, 0.5)),
+        case("confidence exactly on the line", (0.25, 0.5, 0.25, 0, 0, 0), line=0.5),
+        case("confidence just under the line", (0.25, 0.5, 0.25, 0, 0, 0), line=0.5000001),
+        case("surely 1", (1, 0, 0, 0, 0, 0), level=0.9),
+        case("surely 6", (0, 0, 0, 0, 0, 1), level=0.9),
+        case("shown 1, grows upwards", (0.6, 0.3, 0.1, 0, 0, 0), level=0.99),
+        case("shown 6, grows downwards", (0, 0, 0, 0.1, 0.3, 0.6), level=0.99),
+        case("shown mark is not the likeliest", (0.45, 0, 0, 0, 0.1, 0.45), line=0.3),
+        case("cut essay", (0, 0, 1, 0, 0, 0), cut=True),
+        case("cut and unsure", usual, line=0.9, cut=True),
+        case("half-step ties", usual, raw=(2.25, 2.75, 3.25, 3.75, 4.25, 4.75)),
+        case("outside 1 to 5", usual, raw=(-1.0, 0.2, 1.0, 5.0, 5.3, 9.0)),
+        case("either side of the band borders", usual, raw=(2.0, 2.5, 3.0, 3.5, 4.0, 5.0)),
+        case("scores exactly on band borders", usual, raw=(1.5, 2.0, 2.5, 3.0, 4.0, 4.5), bands=(2.0, 3.0, 4.0)),
+        case("stretched", usual, raw=(2.1, 2.6, 3.0, 3.4, 3.9, 4.4), stretch=((-0.75, 1.25),) * 6),
+        case("a different stretch for each score", usual, raw=(3.0,) * 6,
+             stretch=tuple((n / 4, 1 - n / 20) for n in range(6))),
+        case("tuned cut-offs", usual, cuts=(1.8, 2.7, 3.33, 4.1, 5.0)),
+    ]
+    for n in range(40):
+        sharpness = rng.choice((1, 2, 5))
+        weights = [rng.random() ** sharpness for _ in range(6)]
+        p = [float(x) for x in np.array(weights, dtype=np.float32) / np.float32(sum(weights))]
+        cases.append(case(f"random {n}", p, level=rng.random(), line=rng.random(), cut=n % 7 == 0,
+                          raw=tuple(rng.uniform(0, 6) for _ in range(6)),
+                          cuts=tuple(mark + rng.uniform(0.2, 0.8) for mark in range(1, 6)),
+                          stretch=tuple((rng.uniform(-1, 1), rng.uniform(0.7, 1.4)) for _ in range(6))))
+    return {"cases": cases}
+
+
+def render(data: dict) -> bytes:
+    """One case to a line, so that a change shows up as a readable difference."""
+    groups = [f'"{name}": [\n' + ",\n".join(json.dumps(item, allow_nan=False) for item in items) + "\n]"
+              for name, items in data.items()]
+    return ("{\n" + ",\n".join(groups) + "\n}\n").encode("utf-8")
+
+
+if __name__ == "__main__":
+    for path, data in ((STATS_FILE, stats_cases()), (DECODE_FILE, decode_cases())):
+        path.write_bytes(render(data))
+        print(path.name, {name: len(items) for name, items in data.items()})
