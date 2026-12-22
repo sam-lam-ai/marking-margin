@@ -15,7 +15,7 @@ import numpy as np
 from marker.config import SEED
 from marker.decode import Settings, average_mark, band, decide, language_scores
 from marker.stats import boot, qwk, same, smd, within
-from marker.textrules import RULES, count_words, refusal
+from marker.textrules import COMMON, RULES, count_words, refusal
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 STATS_FILE = FIXTURES / "stats_cases.json"
@@ -141,6 +141,41 @@ def odd_sample() -> str:
     return text.replace(" the ", " the\u00a0")
 
 
+def edge_cases() -> list[tuple[str, str, str | None]]:
+    """Texts that sit on a limit of a rule, each with the answer it must get: name, text, answer."""
+    common = sorted(COMMON)
+    rare = [f"zq{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(100)]  # words that are not among the common ones
+
+    def mixed(known):
+        return " ".join(common[:known] + rare[:100 - known])
+
+    def cycle(words):  # 53 different words over and over give exactly 53 different runs of five
+        return " ".join((common[:53] * 2)[:words])
+
+    def padded(letters):  # the 200 common words, then one long word that brings the letters up to the number asked for
+        text = " ".join(common)
+        return text + " " + "a" * (letters - sum(c.isalpha() for c in text))
+
+    nine_tenths = " ".join((common * 2)[:300])
+    nine_tenths += "a" * (-sum(c.isalpha() for c in nine_tenths) % 9)
+    nine_tenths += " " + "我" * (sum(c.isalpha() for c in nine_tenths) // 9)
+    straight = ("I don't think it's right that we can't say what he's done or why she'd go when they're not in and "
+                "you've been out so I'd ask who's here if there's time and we'll see that it's what they've said when "
+                "he won't come")
+
+    return [
+        ("common words exactly on the limit", mixed(30), None),
+        ("common words one under the limit", mixed(29), "not_english"),
+        ("symbols exactly on the limit", padded(1000) + " " + "_" * 17, None),
+        ("symbols one over the limit", padded(1000) + " " + "_" * 18, "not_english"),
+        ("letters exactly on the limit", nine_tenths, None),
+        ("runs exactly on the limit", cycle(104), None),
+        ("runs just under the limit", cycle(105), "repeated"),
+        ("two copies with different apostrophes", straight + "\n\n" + straight.replace("'", "’"), "repeated"),
+        ("letters beyond the basic plane", " ".join(common[:120]) + " " + "𠮷" * 150, "not_english"),
+    ]
+
+
 def refusal_cases() -> dict:
     def case(name, text):
         return {"name": name, "text": text, "words": count_words(text), "expected": refusal(text, RULES)}
@@ -151,6 +186,7 @@ def refusal_cases() -> dict:
     cases = [case(f"{item['kind']} {n}", item["text"]) for n, item in enumerate(read("bad_inputs.json"))]
     cases += [case(f"ordinary {n}", text) for n, text in enumerate(read("ordinary_texts.json"))]
     cases.append(case("sample with odd characters", odd_sample()))
+    cases += [case(name, text) for name, text, _ in edge_cases()]
     return {"rules": RULES, "cases": cases}
 
 

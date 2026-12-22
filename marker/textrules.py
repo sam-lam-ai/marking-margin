@@ -8,8 +8,10 @@ import re
 from marker.config import MIN_WORDS, ROOT
 
 # "letters": the smallest share of letters that are A to Z. "common": the smallest share of words that are among
-# the 200 commonest in English. "distinct": the smallest share of 5-word sequences that are different.
-RULES = {"letters": 0.9, "min_words": MIN_WORDS, "common": 0.41, "distinct": 0.5}
+# the 200 commonest in English. "symbols": the most code symbols there may be for each letter; code with long comments
+# reads like English, so its symbols give it away. "distinct": the smallest share of 5-word sequences that are different.
+RULES = {"letters": 0.9, "min_words": MIN_WORDS, "common": 0.3, "symbols": 0.017, "distinct": 0.53}
+SYMBOLS = frozenset("{}[]<>=_;")  # common in code, rare in essays
 COMMON = frozenset(json.loads((ROOT / "web" / "common_words.json").read_text(encoding="utf-8")))
 WORD = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
 
@@ -27,6 +29,8 @@ def refusal(text: str, rules: dict) -> str | None:
     if len(words) < rules["min_words"]:
         return "short"
     if sum(word in COMMON for word in words) / len(words) < rules["common"]:
+        return "not_english"
+    if sum(c in SYMBOLS for c in text) / len(letters) > rules["symbols"]:
         return "not_english"
     runs = [" ".join(words[i:i + 5]) for i in range(len(words) - 4)]
     if len(set(runs)) / len(runs) < rules["distinct"]:

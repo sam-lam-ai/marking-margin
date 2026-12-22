@@ -2,6 +2,7 @@
 import commonWords from "./common_words.json" with { type: "json" };
 
 const COMMON = new Set(commonWords);
+const SYMBOLS = /[{}[\]<>=_;]/g; // common in code, rare in essays
 const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
 
 export function countWords(text) {
@@ -22,6 +23,7 @@ export function refusal(text, rules) {
   const words = (text.match(WORD) ?? []).map((word) => word.toLowerCase().replaceAll("’", "'"));
   if (words.length < rules.min_words) return "short";
   if (words.filter((word) => COMMON.has(word)).length / words.length < rules.common) return "not_english";
+  if ((text.match(SYMBOLS) ?? []).length / letters > rules.symbols) return "not_english";
   const runs = words.slice(4).map((_, i) => words.slice(i, i + 5).join(" "));
   if (new Set(runs).size / runs.length < rules.distinct) return "repeated";
   return null;
