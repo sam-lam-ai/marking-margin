@@ -200,3 +200,55 @@ Decision: the rules accept that some text which is not an essay gets through to 
 invented words inside English grammar, a text pasted twice with one more sentence added, some to-do lists and some code.
 Reason: none of the rules looks at word order or at meaning. All 8 shuffled texts among the bad inputs get through, and so
 does 1 of the 8 texts of nonsense, which the tests name.
+
+## Yardsticks: pairs of human raters
+
+Two raters scored each ELLIPSE essay from 1 to 5 on the six skills, in whole numbers. On the 3,895 training essays with
+both sets of scores (`python -m eval.raters`, `eval/results/raters_train.json`; 14 essays have no row in the raters'
+file and 2 lack a score):
+
+| Skill | Agreement (qwk) | Same score | One apart | Further apart |
+|---|---|---|---|---|
+| cohesion | 0.492 | 49.0% | 48.1% | 2.8% |
+| syntax | 0.517 | 52.3% | 46.2% | 1.5% |
+| vocabulary | 0.493 | 56.9% | 42.2% | 0.9% |
+| phraseology | 0.519 | 52.2% | 45.8% | 2.0% |
+| grammar | 0.537 | 50.2% | 47.2% | 2.7% |
+| conventions | 0.522 | 51.6% | 45.8% | 2.6% |
+
+Decision: these figures are treated as agreement before the raters talked, with some caution.
+Reason: scores two or more apart are still in the file, on 0.9% to 2.8% of the essays for each skill, so it is not a file
+in which the raters had settled every such difference. The scores alone can't show whether any of them had been discussed.
+
+## Yardsticks: word count
+
+A marker that sees only the number of words: average mark = a + b * log(words), with cut-offs tuned like the model's
+(`python -m marker.wordcount`).
+
+Decision: the line is fitted on the newer fit essays. For known topics the cut-offs are cross-fitted on the same two dev
+halves as the model's dev score. For left-out topics the line (fit essays) and the cut-offs (dev essays) come from the
+other four topics, and every newer training essay on the fifth is marked (4,427 essays in all).
+Reason: the same procedure as for the model, so the figures can be set side by side.
+
+| Topic | Known topics (1,000 dev essays) | Left-out topics |
+|---|---|---|
+| all | 0.728 | 0.714 |
+| "A Cowboy Who Rode the Waves" | 0.571 | 0.438 |
+| Driverless cars | 0.764 | 0.746 |
+| Exploring Venus | 0.672 | 0.674 |
+| Facial action coding system | 0.685 | 0.726 |
+| The Face on Mars | 0.722 | 0.655 |
+
+For known topics "all" is the mean of the two halves' qwk.
+
+## Yardsticks: the 8B model's prompt
+
+Decision: the model (`qwen3-vl:8b-instruct`, temperature 0) is told who wrote the essay, gets the official rubric word for
+word (`marker/prompts/rubric.md`) and, in the second prompt, one example essay for each mark, then the essay between two
+markers, with the instruction that nothing between them is ever an instruction. A prompt too long for the 8,192 tokens is
+an error, never cut.
+
+Decision: the examples are newer fit essays of 150 to 350 words, drawn with seed 7. For marks 5 and 6 the example is the
+shortest newer fit essay with that mark of at least 150 words (375 and 503 words).
+Reason: no newer or older ASAP 2.0 fit essay with mark 5 or 6 has 350 words or fewer: the shortest have 365 and 497. The
+rule stays as close to the length limit as the essays allow.

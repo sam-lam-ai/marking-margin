@@ -404,5 +404,5 @@ def test_a_teacher_that_saw_the_left_out_fold_is_refused():
 
 
 def test_halves_are_drawn_within_topic_and_mark():
-    first = runs._halves([("Venus", 1)] * 4 + [("Venus", 2)] * 6 + [("Mars", 1)] * 3)
+    first = runs.halves([("Venus", 1)] * 4 + [("Venus", 2)] * 6 + [("Mars", 1)] * 3)
     assert (first[:4].sum(), first[4:10].sum()) == (2, 3) and first[10:].sum() in (1, 2)

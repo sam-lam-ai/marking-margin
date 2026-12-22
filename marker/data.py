@@ -136,7 +136,7 @@ def _usable(table: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     return table[~no_text & ~bad_mark], {"no_text": int(no_text.sum()), "no_mark": int(bad_mark.sum())}
 
 
-def _draw_dev(cells: dict[str, object], size: int, eligible: set[str]) -> set[str]:
+def draw_in_proportion(cells: dict[str, object], size: int, eligible: set[str]) -> set[str]:
     """`size` ids for dev: each cell gives its share of all essays (largest remainders), drawn from its eligible ones."""
     counts = Counter(cells.values())
     quota = {cell: size * count // len(cells) for cell, count in counts.items()}
@@ -208,7 +208,7 @@ def make_splits() -> None:
     language_pairs = near_copies(language_texts)
     language_copied = {name for a, b, _ in language_pairs for name in (a, b)} | {a for a, _ in in_asap}
     topics = dict(zip(ellipse.id, ellipse.topic))
-    language_dev = _draw_dev(topics, round(LANGUAGE_DEV_SHARE * len(topics)), set(topics) - language_copied)
+    language_dev = draw_in_proportion(topics, round(LANGUAGE_DEV_SHARE * len(topics)), set(topics) - language_copied)
 
     # A PERSUADE essay that is also an ELLIPSE dev essay must not be trained on.
     twins = {b.removeprefix("persuade:") for a, b, _ in across if a in language_dev and b.startswith("persuade:")}
@@ -222,7 +222,7 @@ def make_splits() -> None:
     newer = asap[asap.kind == "newer"]
     cells = {i: (topic, int(mark)) for i, topic, mark in zip(newer.id, newer.topic, newer["mark"])}
     held_in_fit = {i for i in cells if f"asap:{i}" in copied} | ({b for _, b in in_asap} & set(cells))
-    dev = _draw_dev(cells, DEV_SIZE, set(cells) - held_in_fit)
+    dev = draw_in_proportion(cells, DEV_SIZE, set(cells) - held_in_fit)
 
     folds = _topic_folds(list(topics.values()))
     fold = {i: folds[topic] for i, topic in topics.items()}
@@ -307,13 +307,15 @@ def load_language() -> list[LanguageEssay]:
             zip(table.id, table.text, table.topic, table.scores, table.groups)]
 
 
-def training_ratings() -> dict[str, list[tuple[float, ...]]]:
+def training_ratings(left_out: dict | None = None) -> dict[str, list[tuple[float, ...]]]:
     """Both raters' six scores for the essays of ELLIPSE's training file.
 
     A rating below 1, the bottom of the scale, means that no score was given. An essay is left out unless both raters
     scored all six skills. 14 essays are left out because the raters' file has no row for them: their ids consist of
     digits only, which spreadsheet programs rewrite as numbers, the likely cause. The file also covers the test essays.
     Their rows are dropped as soon as they are read, and no text is read.
+
+    `left_out`, if given, receives the number of essays left out for each of the two reasons.
     """
     training = set(_ellipse().id)
     raters = [[f"{skill.capitalize()}_{rater}" for skill in SKILLS] for rater in (1, 2)]
@@ -325,6 +327,9 @@ def training_ratings() -> dict[str, list[tuple[float, ...]]]:
         given = [tuple(float(row[column]) for column in columns) for columns in raters]
         if all(score >= 1 for scores in given for score in scores):  # a missing score is not >= 1 either
             ratings[row["text_id_kaggle"]] = given
+    if left_out is not None:
+        left_out["no_row_in_the_raters_file"] = len(training - set(table.text_id_kaggle))
+        left_out["a_score_not_given"] = len(table) - len(ratings)
     return ratings
 
 

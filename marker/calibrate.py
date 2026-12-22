@@ -76,6 +76,19 @@ def tune_cuts(averages, human) -> tuple[float, ...]:
     return tuple(max(ends, key=agreement))
 
 
+def cross_fit(learn, values, human, first) -> tuple[np.ndarray, float]:
+    """Settings learned on one half of the essays mark the other half, and the other way round.
+
+    `learn(values, human)` gives a function that marks values; `first` is True for the first half. Returns every essay's
+    mark and the mean of the two halves' qwk, so no essay is scored with a setting that it helped to choose.
+    """
+    shown, scores = np.zeros(len(human)), []
+    for tune, judge in ((first, ~first), (~first, first)):
+        shown[judge] = learn(values[tune], human[tune])(values[judge])
+        scores.append(qwk(human[judge], shown[judge]))
+    return shown, float(np.mean(scores))
+
+
 def needed_level(p, shown: int, human: int) -> float:
     """The level a range must pass to reach the human mark: the total just before that mark joins."""
     if human == shown:

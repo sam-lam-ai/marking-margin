@@ -81,7 +81,7 @@ class DevScore:
     language: dict[str, float]  # qwk of the half-step scores, for each skill
 
 
-def _halves(cells: list) -> np.ndarray:
+def halves(cells: list) -> np.ndarray:
     """True for the essays of the first half. The essays of each cell are dealt out to the two halves in turn."""
     rng = np.random.default_rng(SEED)
     first, turn = np.zeros(len(cells), dtype=bool), 0
@@ -107,7 +107,7 @@ def dev_score(name: str) -> DevScore:
     p = marks[[f"p{mark}" for mark in MARKS]].to_numpy()
     averages = np.array([average_mark(row) for row in p])
     human, topics = marks["mark"].to_numpy(), marks["topic"].to_numpy()
-    first = _halves(list(zip(topics, human)))
+    first = halves(list(zip(topics, human)))
     shown, overall = np.zeros(len(marks), dtype=int), []
     for tune, judge in ((first, ~first), (~first, first)):
         cuts = tune_cuts(averages[tune], human[tune])
@@ -118,7 +118,7 @@ def dev_score(name: str) -> DevScore:
     table = _dev_file(name, "dev_language.csv")
     raw = table[[f"raw_{skill}" for skill in SKILLS]].to_numpy()
     human = table[[f"human_{skill}" for skill in SKILLS]].to_numpy()
-    first = _halves(list(table["topic"]))
+    first = halves(list(table["topic"]))
     language = {skill: [] for skill in SKILLS}
     for tune, judge in ((first, ~first), (~first, first)):
         stretch = [tune_stretch(raw[tune, k], human[tune, k]) for k in range(len(SKILLS))]
