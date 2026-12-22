@@ -63,6 +63,11 @@ def test_encode_cleans_the_text_before_the_tokenizer_sees_it():
 
 
 def test_load_encoder_reads_the_local_folder(monkeypatch, tmp_path):
+    # transformers would otherwise swap layers for code that it fetches from the Hub while training.
+    import transformers.modeling_utils
+
+    fetched = []
+    monkeypatch.setattr(transformers.modeling_utils, "kernelize", lambda *args, **kwargs: fetched.append(args))
     folder = tmp_path / "models" / "ettin-17m"
     original = tiny_encoder()
     original.config.save_pretrained(folder)
@@ -71,6 +76,10 @@ def test_load_encoder_reads_the_local_folder(monkeypatch, tmp_path):
     monkeypatch.setattr(model, "VAR", tmp_path)
 
     encoder, tokenizer = model.load_encoder("17m")
+    encoder.train()
+    encoder.eval()
+
+    assert not fetched and not encoder.use_kernels
 
     for name, value in original.state_dict().items():
         assert torch.equal(encoder.state_dict()[name], value), name

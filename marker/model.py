@@ -27,9 +27,13 @@ class EssayMarker(nn.Module):
 
 
 def load_encoder(size: str) -> tuple[nn.Module, PreTrainedTokenizerBase]:
-    """The pretrained Ettin encoder and its tokenizer ("68m", "32m" or "17m"), from the downloaded folder only."""
+    """The pretrained Ettin encoder and its tokenizer ("68m", "32m" or "17m"), from the downloaded folder only.
+
+    use_kernels=False: otherwise transformers asks the Hub for replacement code for some layers, and would run it.
+    """
     folder = VAR / "models" / f"ettin-{size}"
-    encoder = AutoModel.from_pretrained(folder, local_files_only=True, weights_only=True, dtype=torch.float32)
+    encoder = AutoModel.from_pretrained(folder, local_files_only=True, weights_only=True, dtype=torch.float32,
+                                        use_kernels=False)
     return encoder, AutoTokenizer.from_pretrained(folder, local_files_only=True)
 
 

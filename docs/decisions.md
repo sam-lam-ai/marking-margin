@@ -132,3 +132,11 @@ digits only, which spreadsheet programs rewrite as numbers, the likely cause. 2 
 Decision: `scikit-learn` 1.9.0 instead of 1.10.0.
 Reason: a file of 1.10.0 is blocked by Windows' application control on the development machine, so `sklearn.metrics`
 can't be imported. 1.9.0 passes that check. No security setting was changed.
+
+## Hub kernels
+
+Decision: the encoder is loaded with `use_kernels=False`.
+Reason: `transformers` 5.27.1 installs the `kernels` package and switches it on when a model is loaded. On the
+graphics card it then asks the Hugging Face Hub for replacement code for some layers, each time the model changes
+between training and marking, and would run what it gets. With it off, training uses the code of the pinned packages
+only and needs no network.
