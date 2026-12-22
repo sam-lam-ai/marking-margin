@@ -135,3 +135,12 @@ def test_every_run_is_judged_on_the_same_halves():
     write_dev_files("r01")
     write_dev_files("r02", order_seed=3)
     assert dev_score("r01") == dev_score("r02")
+
+
+def test_a_log_that_lost_a_run_is_noticed():
+    start_run("r01", Recipe())
+    (runs.RUNS / "r01").mkdir(parents=True)
+    (runs.RUNS / "r01" / "recipe.json").write_text("{}", encoding="utf-8")
+    runs.RUNS_CSV.write_text(",".join(runs.COLUMNS) + "\n", encoding="utf-8")  # what `git checkout` leaves
+    with pytest.raises(ValueError, match="r01"):
+        start_run("r02", Recipe())

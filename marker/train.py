@@ -34,6 +34,7 @@ BLOCK = 50  # batches that are sorted by length together, so that little padding
 WEIGHT_DECAY = 0.01
 WARMUP = 0.1  # share of the steps over which the learning rate rises
 CLIP = 1.0
+LAST_RATE = 0.5  # where the learning rate starts again for the newer-only epoch
 LOG_EVERY = 50  # steps
 FREE_BYTES = 5.5e9  # graphics memory that must be free before a run starts
 KINDS = ("newer", "older", "extra")
@@ -308,6 +309,25 @@ def _teacher_probabilities(name: str, essays: list[Essay], device) -> list[list[
 
 # A run.
 
+def _rate(total: int, last: int):
+    """The share of the learning rate at each step: up in a straight line, then down in a straight line to 0.
+
+    The `last` steps, if any, get a fall of their own, from LAST_RATE to 0. On one line with the others, the newer
+    essays at the end of "older_then_newer" would get only 0.5% of the run's learning rate.
+    """
+    first = total - last
+    warm = max(1, round(WARMUP * first))
+
+    def share(step: int) -> float:
+        if step < warm:
+            return (step + 1) / warm
+        if step < first:
+            return (first - step) / (first - warm)
+        return LAST_RATE * (total - step) / max(1, last)
+
+    return share
+
+
 def train(name: str, recipe: Recipe, leave_topic: str | None = None, leave_fold: int | None = None) -> Path:
     """Start the run, or go on with it, and return its folder. A finished run is left as it is."""
     folder = runs.RUNS / name
@@ -346,10 +366,8 @@ def train(name: str, recipe: Recipe, leave_topic: str | None = None, leave_fold:
     optimiser = torch.optim.AdamW([{"params": list(model.encoder.parameters()), "lr": recipe.lr},
                                    {"params": heads, "lr": recipe.head_lr}], weight_decay=WEIGHT_DECAY)
     total = sum(len(plan) for plan in plans)
-    warm = max(1, round(WARMUP * total))
-    # Up in a straight line over the first steps, then down in a straight line to 0.
     schedule = torch.optim.lr_scheduler.LambdaLR(
-        optimiser, lambda step: (step + 1) / warm if step < warm else max(0, total - step) / max(1, total - warm))
+        optimiser, _rate(total, len(plans[-1]) if recipe.standards == "older_then_newer" else 0))
 
     start, checkpoint = 0, folder / "checkpoint.pt"
     if checkpoint.exists():
@@ -429,8 +447,10 @@ def main(argv: list[str] | None = None) -> None:
     except ValueError as error:
         parser.error(str(error))
     train(args.name, recipe, args.leave_topic, args.leave_fold)
-    score = dev_score(args.name)
-    print(json.dumps(asdict(score), indent=2, ensure_ascii=False))
+    if args.leave_topic is None and args.leave_fold is None:
+        print(json.dumps(asdict(dev_score(args.name)), indent=2, ensure_ascii=False))
+    else:
+        print("Done. No score is shown: one for a left-out topic would be a look at new-topic results.")
 
 
 if __name__ == "__main__":

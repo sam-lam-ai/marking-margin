@@ -119,8 +119,9 @@ have been trained on. Drawing ELLIPSE dev from essays without a twin was not pos
 "Distance learning" have one.
 
 Decision: the model reads at most 1,024 tokens.
-Reason: 1.4% of the fit essays of ASAP 2.0 and ELLIPSE are longer, under the limit of 2% that would have raised it to
-1,536. Of the extra essays 4.6% are longer.
+Reason: 1.3% of the fit essays of ASAP 2.0 and ELLIPSE are longer, under the limit of 2% that would have raised it to
+1,536. Of the extra essays 4.4% are longer. Both are counted on the text as the model reads it, after the clean-up of
+line ends and non-breaking spaces.
 
 Decision: an ELLIPSE essay counts for the agreement between raters only if both raters gave all six scores. A rating
 below 1, the bottom of the scale, counts as not given.
@@ -140,3 +141,11 @@ Reason: `transformers` 5.27.1 installs the `kernels` package and switches it on 
 graphics card it then asks the Hugging Face Hub for replacement code for some layers, each time the model changes
 between training and marking, and would run what it gets. With it off, training uses the code of the pinned packages
 only and needs no network.
+
+## Older first, newer last
+
+Decision: in the recipe `older_then_newer` the epochs before the last one warm up over the first 10% of their own steps
+and fall to 0 at their end. The last epoch, on newer essays only, falls on a line of its own from half the peak learning
+rate to 0.
+Reason: on one straight line over the whole run, the short last epoch would get only 0.5% of the run's learning rate, so
+the recipe would hardly try the newer essays at all. The other recipe keeps one line over all its epochs.

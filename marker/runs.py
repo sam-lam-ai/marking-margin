@@ -57,6 +57,9 @@ def start_run(name: str, recipe: Recipe, leave_topic: str | None = None, leave_f
             if any(row[key] != value for key, value in described.items()):
                 raise ValueError(f"run {name!r} is in the log with another recipe: give this one a new name")
             return
+    lost = {path.parent.name for path in RUNS.glob("*/recipe.json")} - {row["name"] for row in rows} - {name}
+    if lost:
+        raise ValueError(f"{RUNS_CSV.name} has lost the lines of {sorted(lost)}: put them back first")
     if len(rows) >= RUN_LIMIT:
         raise RunLimit(f"all {RUN_LIMIT} training runs are used")
     RUNS_CSV.parent.mkdir(parents=True, exist_ok=True)

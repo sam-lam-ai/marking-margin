@@ -77,7 +77,8 @@ def boot(fn, *columns, times: int = 2000, seed: int = SEED) -> tuple[float, floa
     """
     columns = [np.asarray(column) for column in columns]
     for column in columns[1:]:
-        _lists(columns[0], column)
+        if len(column) != len(columns[0]):
+            raise ValueError(f"the columns differ in length: {len(columns[0])} and {len(column)}")
     rng = np.random.default_rng(seed)
     values = []
     for _ in range(times):

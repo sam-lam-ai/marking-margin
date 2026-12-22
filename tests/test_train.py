@@ -1,4 +1,5 @@
 import json
+import math
 
 import numpy as np
 import pandas as pd
@@ -298,6 +299,8 @@ def test_command_line(monkeypatch, capsys):
                 "standards=older_then_newer", "--leave-topic", "Venus", "--leave-fold", "2"])
     recipe = Recipe(epochs=6, lr=2e-5, extra=True, teacher="r02", standards="older_then_newer")
     assert called["train"] == ("r09", recipe, "Venus", 2)
+    assert "0.5" not in capsys.readouterr().out  # a score for a left-out topic would be a look at new-topic results
+    train.main(["r09"])
     assert "0.5" in capsys.readouterr().out
     for wrong in ("colour=red", "extra=maybe"):
         with pytest.raises(SystemExit):
@@ -313,3 +316,93 @@ def test_memory_kept_back_by_an_earlier_run_is_given_up_before_the_check(monkeyp
     with pytest.raises(RuntimeError):
         train.train("r01", Recipe())
     assert calls == ["emptied", "asked"]
+
+
+NEWER, OLDER = (0.5, 0.3, 0.1, 0.05, 0.03, 0.02), (0.02, 0.03, 0.05, 0.1, 0.3, 0.5)
+
+
+@pytest.mark.parametrize("standards, used", [("two_outputs", (NEWER, OLDER, OLDER)),
+                                             ("older_then_newer", (NEWER, NEWER, NEWER))])
+def test_loss_by_hand(standards, used):
+    """A newer essay with mark 1, an older one with 3, an extra one with 6 and an ELLIPSE essay."""
+    marks, targets = (1, 3, 6), ((0.8, 0.2, 0, 0, 0, 0), (0, 0.1, 0.8, 0.1, 0, 0), (0, 0, 0, 0, 0.2, 0.8))
+    wanted, none = (0.1, 0.2, 0.4, 0.2, 0.1, 0.0), (math.nan,) * 6
+    out = {"newer": torch.tensor([NEWER] * 4).log(), "older": torch.tensor([OLDER] * 4).log(),
+           "language": torch.full((4, 6), 3.0)}
+    batch = {"mark": torch.tensor([*marks, -1]), "kind": torch.tensor([0, 1, 2, -1]),
+             "scores": torch.tensor([none, none, none, (2.0, 3.0, 4.0, 3.0, 3.0, 3.5)])}
+    entropy = sum(-t * math.log(q) for p, target in zip(used, targets) for t, q in zip(target, p)) / 3
+    square = sum((sum(m * q for m, q in enumerate(p, 1)) - mark) ** 2 for p, mark in zip(used, marks)) / 3
+    distance = sum(w * math.log(w / q) for p in used for w, q in zip(wanted, p) if w) / 3
+
+    def losses(teacher, recipe):
+        return {name: float(value) for name, value in train._losses(out, batch, teacher, recipe, 3, 1).items()}
+
+    assert losses(None, Recipe(standards=standards)) == pytest.approx(
+        {"overall": entropy, "square": 0.5 * square, "language": 2.25 / 6})
+    taught = losses(torch.tensor([wanted] * 3 + [(0.0,) * 6]), Recipe(standards=standards, teacher="t"))
+    assert taught == pytest.approx({"overall": 0.5 * entropy, "square": 0.25 * square, "teacher": 0.5 * distance,
+                                    "language": 2.25 / 6})
+
+
+UP_AND_DOWN = [1 / 2, 1] + [left / 19 for left in range(19, 0, -1)]  # 21 steps, the first 2 to warm up
+TWO_FALLS = [1] + [left / 13 for left in range(13, 0, -1)] + [0.5, 0.375, 0.25, 0.125]  # 14 steps, then 4
+
+
+@pytest.mark.parametrize("standards, expected", [("two_outputs", UP_AND_DOWN), ("older_then_newer", TWO_FALLS)])
+def test_the_optimiser_gets_what_the_recipe_says(monkeypatch, standards, expected):
+    made, clips = [], []
+    optimiser, clip = torch.optim.AdamW, torch.nn.utils.clip_grad_norm_
+    monkeypatch.setattr(torch.optim, "AdamW", lambda *a, **k: made.append(optimiser(*a, **k)) or made[-1])
+    monkeypatch.setattr(torch.nn.utils, "clip_grad_norm_", lambda p, most, **k: clips.append(most) or clip(p, most, **k))
+    monkeypatch.setattr(train, "LOG_EVERY", 1)
+    train.train("r01", Recipe(**QUICK, standards=standards))
+    assert [(g["initial_lr"], g["weight_decay"]) for g in made[0].param_groups] == [(3e-3, 0.01), (1e-2, 0.01)]
+    assert [line["lr"] / 3e-3 for line in log("r01") if "lr" in line] == pytest.approx(expected)
+    assert clips == [1.0] * len(expected)
+
+
+def test_a_stop_while_saving_keeps_the_last_good_checkpoint(monkeypatch):
+    save, calls = torch.save, []
+
+    def stops_halfway(state, path):
+        calls.append(path)
+        if len(calls) == 2:  # the checkpoint of epoch 2
+            path.write_bytes(b"half a file")
+            raise KeyboardInterrupt
+        save(state, path)
+
+    monkeypatch.setattr(torch, "save", stops_halfway)
+    with pytest.raises(KeyboardInterrupt):
+        train.train("stopped", Recipe(**QUICK))
+    train.train("stopped", Recipe(**QUICK))
+    assert [line["epoch"] for line in log("stopped") if "epoch" in line] == [1, 2, 2, 3]
+
+
+def test_the_teacher_speaks_about_the_same_essay_and_standard(monkeypatch):
+    train.train("teacher", Recipe(**QUICK))
+    teacher, backward, taught = train.load_run("teacher"), train._backward, {}
+
+    def spy(model, step, *rest):
+        taught.update({tuple(item.ids): item for item in step if item.mark is not None})
+        return backward(model, step, *rest)
+
+    monkeypatch.setattr(train, "_backward", spy)
+    train.train("student", Recipe(**{**QUICK, "epochs": 1}, teacher="teacher"))
+    assert len(taught) == 28
+    for token_ids, item in taught.items():
+        row = torch.tensor([token_ids])
+        with torch.no_grad():
+            p = teacher(row, torch.ones_like(row))["newer" if item.kind == 0 else "older"].softmax(-1)[0]
+        assert item.teacher == pytest.approx(p.tolist(), abs=1e-5)
+
+
+def test_a_teacher_that_saw_the_left_out_fold_is_refused():
+    train.train("teacher", Recipe(**{**QUICK, "epochs": 1}))
+    with pytest.raises(ValueError):
+        train.train("student", Recipe(**QUICK, teacher="teacher"), leave_fold=0)
+
+
+def test_halves_are_drawn_within_topic_and_mark():
+    first = runs._halves([("Venus", 1)] * 4 + [("Venus", 2)] * 6 + [("Mars", 1)] * 3)
+    assert (first[:4].sum(), first[4:10].sum()) == (2, 3) and first[10:].sum() in (1, 2)

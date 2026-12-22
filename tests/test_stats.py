@@ -94,3 +94,7 @@ def test_paired_boot():
 def test_shared_cases_are_what_the_script_writes():
     assert make_cases.STATS_FILE.read_bytes() == make_cases.render(make_cases.stats_cases())
     assert len(json.loads(make_cases.STATS_FILE.read_text(encoding="utf-8"))["cases"]) >= 50
+
+
+def test_boot_takes_a_column_of_labels():
+    assert boot(lambda a, group: float((group == "x").mean()), [1, 2, 3], ["x"] * 3, times=5) == (1.0, 1.0)

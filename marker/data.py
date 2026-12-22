@@ -342,9 +342,12 @@ def add_token_shares() -> None:
     """Add to the report the share of fit essays longer than 1,024 tokens (and, for comparison, than 1,536)."""
     from transformers import AutoTokenizer
 
+    from marker.model import clean_text
+
     tokenizer = AutoTokenizer.from_pretrained(VAR / "models" / f"ettin-{SIZE}", local_files_only=True)
 
     def shares(texts: list[str]) -> dict:
+        texts = [clean_text(text) for text in texts]  # as the model reads them
         lengths = [len(ids) for start in range(0, len(texts), 1000)
                    for ids in tokenizer(texts[start:start + 1000], verbose=False)["input_ids"]]
         return {"essays": len(lengths), **{f"share_above_{limit}": round(sum(n > limit for n in lengths) / len(lengths), 5)

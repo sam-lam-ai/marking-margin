@@ -200,13 +200,13 @@
   "tokens": {
     "fit_asap_and_ellipse": {
       "essays": 19827,
-      "share_above_1024": 0.01357,
-      "share_above_1536": 0.00066
+      "share_above_1024": 0.01286,
+      "share_above_1536": 0.0003
     },
     "extra": {
       "essays": 13074,
-      "share_above_1024": 0.04628,
-      "share_above_1536": 0.00061
+      "share_above_1024": 0.04375,
+      "share_above_1536": 0.00038
     }
   },
   "ratings": {
