@@ -51,8 +51,8 @@ _DATASETS = {
     "ellipse/test.zip": (_ELLIPSE + "ELLIPSE_Final_github_test.zip", 1_900_327),
     "ellipse/raw_ratings.zip": (_ELLIPSE + "ellipsis_raw_rater_scores_anon_all_essay.zip", 6_227_206),
     "ellipse/rubrics.docx": (_ELLIPSE + "ELL_Rubrics.docx", None),
-    "persuade/train.csv": (_DRIVE + "13phHyDzIsb0MHyJr6q-B-qIa9P2tM135", None),
-    "persuade/test.zip": (_DRIVE + "1K1SIJiG-2zWgMlTzxQeYOcLwOsFaVel1", None),
+    "persuade/train.csv": (_DRIVE + "13phHyDzIsb0MHyJr6q-B-qIa9P2tM135", 616_894_963),
+    "persuade/test.zip": (_DRIVE + "1K1SIJiG-2zWgMlTzxQeYOcLwOsFaVel1", 14_060_214),
     "csee/data.csv": (_CSEE + "CSEE_data.csv", 14_936_593),
     "csee/rubrics.md": (_CSEE + "rubrics.md", None),
 }

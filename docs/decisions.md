@@ -105,9 +105,12 @@ uncovered. The full-precision row was taken when headless Chrome happened to run
 The figures are in `data/data_report.json`, written by `python -m marker.data`. The splits are in `data/splits.csv`
 (ids only).
 
-- Older and newer essays: 12,880 of the 17,307 ASAP 2.0 training essays are in PERSUADE 2.0 (12,873 with the same
-  text, 7 as near-copies), including every essay on the two topics in `GRADE9_TOPICS`. ASAP 2.0 lists "Car-free cities"
-  under grade 10. The other 4,427 essays are on the five topics of `TEST_TOPICS`.
+- Older and newer essays: 12,880 of the 17,307 ASAP 2.0 training essays are counted as older. 12,873 have the same
+  text as a PERSUADE 2.0 essay and 7 are near-copies of one: 2 are slightly edited copies, 4 are second versions of an
+  essay that ASAP 2.0 holds twice (as `X` and `X_cleaned`), and 1 is a different essay that quotes the same passages.
+  All 7 are fit essays. The older essays include every essay on the two topics in `OLDER_ONLY_TOPICS`, "Car-free cities"
+  (which ASAP 2.0 lists under grade 10) and "Does the electoral college work?". The other 4,427 essays are on the five
+  topics of `TEST_TOPICS`.
 
 Decision: copies are looked for between ELLIPSE and the marked essays too, not only within each file. A PERSUADE essay
 that is also an ELLIPSE dev essay is left out of the extra essays.
@@ -118,6 +121,11 @@ have been trained on. Drawing ELLIPSE dev from essays without a twin was not pos
 Decision: the model reads at most 1,024 tokens.
 Reason: 1.4% of the fit essays of ASAP 2.0 and ELLIPSE are longer, under the limit of 2% that would have raised it to
 1,536. Of the extra essays 4.6% are longer.
+
+Decision: an ELLIPSE essay counts for the agreement between raters only if both raters gave all six scores. A rating
+below 1, the bottom of the scale, counts as not given.
+Reason: 16 of the 3,911 training essays are left out. 14 have no ratings in the raw ratings file: their ids consist of
+digits only, which spreadsheet programs rewrite as numbers, the likely cause. 2 have a rating of 0.
 
 ## scikit-learn version
 

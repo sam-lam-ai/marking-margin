@@ -251,7 +251,7 @@ def make_splits() -> None:
             "ellipse_pairs": len(language_pairs),
             "ellipse_pairs_in_different_folds": sum(fold[a] != fold[b] for a, b, _ in language_pairs),
             "ellipse_essays_also_in_asap": len({a for a, _ in in_asap}),
-            "ellipse_essays_also_in_extra": len({a for a, b, _ in across if b.startswith("persuade:")}),
+            "ellipse_essays_also_in_persuade": len({a for a, b, _ in across if b.startswith("persuade:")}),
         },
         "dev": {"essays": len(in_dev),
                 "topic_and_mark": {topic: {str(mark): sum(c == (topic, mark) for c in (cells[i] for i in in_dev.id))
@@ -308,9 +308,11 @@ def load_language() -> list[LanguageEssay]:
 
 
 def training_ratings() -> dict[str, list[tuple[float, ...]]]:
-    """Each rater's six scores for the essays of ELLIPSE's training file.
+    """Both raters' six scores for the essays of ELLIPSE's training file.
 
-    The raters' file also covers the test essays. Their rows are dropped as soon as they are read, and no text is read.
+    A rating below 1, the bottom of the scale, means that no score was given. An essay is left out unless both raters
+    scored all six skills. The raters' file also covers the test essays. Their rows are dropped as soon as they are
+    read, and no text is read.
     """
     training = set(_ellipse().id)
     raters = [[f"{skill.capitalize()}_{rater}" for skill in SKILLS] for rater in (1, 2)]
@@ -320,8 +322,17 @@ def training_ratings() -> dict[str, list[tuple[float, ...]]]:
     ratings = {}
     for row in table.to_dict("records"):
         given = [tuple(float(row[column]) for column in columns) for columns in raters]
-        ratings[row["text_id_kaggle"]] = [scores for scores in given if not any(pd.isna(s) for s in scores)]
+        if all(score >= 1 for scores in given for score in scores):  # a missing score is not >= 1 either
+            ratings[row["text_id_kaggle"]] = given
     return ratings
+
+
+def add_rating_counts() -> None:
+    """Add to the report how many ELLIPSE training essays have two complete ratings, and how many are left out."""
+    kept = len(training_ratings())
+    report = json.loads(REPORT.read_text(encoding="utf-8"))
+    report["ratings"] = {"essays_with_two_complete_ratings": kept, "left_out": len(_ellipse()) - kept}
+    _write_report(report)
 
 
 # Length in tokens, which decides how much of an essay the model reads (config.MAX_TOKENS).
@@ -350,3 +361,4 @@ def add_token_shares() -> None:
 if __name__ == "__main__":
     make_splits()
     add_token_shares()
+    add_rating_counts()

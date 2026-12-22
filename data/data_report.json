@@ -93,7 +93,7 @@
     "ellipse_pairs": 0,
     "ellipse_pairs_in_different_folds": 0,
     "ellipse_essays_also_in_asap": 0,
-    "ellipse_essays_also_in_extra": 454
+    "ellipse_essays_also_in_persuade": 454
   },
   "dev": {
     "essays": 1000,
@@ -208,5 +208,9 @@
       "share_above_1024": 0.04628,
       "share_above_1536": 0.00061
     }
+  },
+  "ratings": {
+    "essays_with_two_complete_ratings": 3895,
+    "left_out": 16
   }
 }

@@ -94,6 +94,8 @@ def test_dataset_files_are_pinned_and_stay_out_of_git():
     assert all(f.target.startswith("data/raw/") for f in datasets.values())
     assert datasets["asap/train.zip"].size == 11_240_696
     assert datasets["ellipse/train.csv"].size == 9_861_486
+    assert datasets["persuade/train.csv"].size == 616_894_963
+    assert datasets["persuade/test.zip"].size == 14_060_214
 
 
 def test_ettin_files_are_pinned():

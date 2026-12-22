@@ -17,7 +17,7 @@ RUN_LIMIT = 40
 LOOK_LIMIT = 2
 TEST_TOPICS = ("Driverless cars", "Facial action coding system", "Exploring Venus", "The Face on Mars",
                '"A Cowboy Who Rode the Waves"')
-GRADE9_TOPICS = ("Car-free cities", "Does the electoral college work?")
+OLDER_ONLY_TOPICS = ("Car-free cities", "Does the electoral college work?")
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"

@@ -34,8 +34,9 @@ def language(rows) -> pd.DataFrame:
 def corpus(monkeypatch, tmp_path):
     """Small stand-ins for the three datasets, and a folder for what make_splits writes.
 
-    5,000 newer essays with uneven topic and mark cells, two essays that PERSUADE also has, one pair of near-copies,
-    and two PERSUADE essays of its own.
+    5,000 newer essays with uneven topic and mark cells, 500 older essays on the same topics, two older essays on a
+    topic of their own, one pair of near-copies among the newer, and two PERSUADE essays of its own. PERSUADE also has
+    every older essay.
     """
     rng = random.Random(1)
     newer = [(f"n{n:04}", text(f"n{n}"), rng.choices(TOPICS, weights=(5, 4, 3, 2, 1))[0],
@@ -48,6 +49,10 @@ def corpus(monkeypatch, tmp_path):
                 ("p-other", text("other"), "Other topic", 5)]
     ellipse = [(f"l{n:03}", text(f"l{n}"), f"prompt {n % 12}") for n in range(400)]
     ellipse[1] = ("l001", ellipse[0][1], ellipse[1][2])
+    # Older essays on the newer topics too, so that only the kind can keep them out of dev.
+    shared = [(f"o{n:04}", text(f"o{n}"), TOPICS[n % 5], 1 + n % 6) for n in range(500)]
+    older += shared
+    persuade += [(f"p{i[1:]}", t, topic, mark) for i, t, topic, mark in shared]
     monkeypatch.setattr(data, "_asap", lambda: marked(newer + older))
     monkeypatch.setattr(data, "_persuade", lambda: marked(persuade))
     monkeypatch.setattr(data, "_ellipse", lambda: language(ellipse))
@@ -72,7 +77,7 @@ def test_kind_from_persuade(corpus):
     assert kind["n0002"] == "newer"
     assert sorted(rows.id[rows.kind == "extra"]) == ["p-other", "p-own"]
     assert not {"p-exact", "p-near"} & set(rows.id)
-    assert report(corpus)["matches"] == {"exact": 1, "near_copy": 1}
+    assert report(corpus)["matches"] == {"exact": 501, "near_copy": 1}
 
 
 def test_dev_is_newer_only_and_exactly_sized(corpus):
@@ -99,6 +104,7 @@ def test_dev_keeps_topic_and_mark_shares(corpus):
 def test_near_copies_go_to_fit(corpus, monkeypatch):
     # With a dev set this large, a pair left to chance would land in dev.
     monkeypatch.setattr(data, "DEV_SIZE", 4900)
+    monkeypatch.setattr(data, "LANGUAGE_DEV_SHARE", 0.95)
     data.make_splits()
     rows = splits(corpus)
     split = dict(zip(rows.id, rows.split))
@@ -119,6 +125,8 @@ def test_language_dev_and_folds(corpus):
     ellipse = rows[rows.source == "ellipse"]
     topic = dict(zip(data._ellipse().id, data._ellipse().topic))
     assert (ellipse.split == "dev").sum() == 40
+    in_dev = Counter(topic[i] for i in ellipse.id[ellipse.split == "dev"])
+    assert all(abs(in_dev[t] - count / 10) < 1 for t, count in Counter(topic.values()).items())
     assert set(ellipse.fold) == set("01234")
     assert set(rows.fold[rows.source != "ellipse"]) == {""}
     folds_of_topic = ellipse.groupby(ellipse.id.map(topic)).fold.nunique()
@@ -141,7 +149,7 @@ def test_splits_are_not_overwritten(corpus):
 def test_loaders_follow_the_splits(corpus):
     data.make_splits()
     without, with_extra = data.load_overall(), data.load_overall(extra=True)
-    assert len(without) == 5002
+    assert len(without) == 5502
     assert {e.kind for e in without} == {"newer", "older"}
     assert sorted(e.id for e in with_extra if e.kind == "extra") == ["p-other", "p-own"]
     one = next(e for e in without if e.id == "o-exact")
@@ -177,22 +185,42 @@ def test_persuade_keeps_one_row_per_essay_and_notices_a_cut_off_file(monkeypatch
         assert list(data._persuade().id) == ["a", "b", "c"]  # from the slim table
 
 
-def test_training_ratings_keep_training_ids_only(monkeypatch, tmp_path):
+SIX = ["Cohesion", "Syntax", "Vocabulary", "Phraseology", "Grammar", "Conventions"]
+
+
+@pytest.fixture
+def raters_file(monkeypatch, tmp_path):
+    """A stand-in for the raters' zip: two complete essays, one with a gap, one with a 0, and one held-out essay."""
     pyzipper = pytest.importorskip("pyzipper")
-    six = ["Cohesion", "Syntax", "Vocabulary", "Phraseology", "Grammar", "Conventions"]
-    table = pd.DataFrame({"text_id_kaggle": ["train-1", "held-out"], "Text": ["words", "words"]})
-    for rater, scores in ((1, (1, 2, 3, 4, 5, 1)), (2, (2, 3, 4, 5, 1, 2))):
-        for skill, score in zip(six, scores):
-            table[f"{skill}_{rater}"] = score
+    good = ((1, 2, 3, 4, 5, 1), (2, 3, 4, 5, 1, 2))
+    rows = {"train-1": good, "gap": (good[0], (None, 3, 4, 5, 1, 2)), "zero": ((1, 0, 3, 4, 5, 1), good[1]),
+            "train-2": good, "held-out": good}
+    table = pd.DataFrame([{"text_id_kaggle": i, "Text": "words",
+                           **{f"{skill}_{rater}": score
+                              for rater, scores in enumerate(given, 1) for skill, score in zip(SIX, scores)}}
+                          for i, given in rows.items()])
     buffer = io.StringIO()
     table.to_csv(buffer, index=False)
     archive = tmp_path / "raw_ratings.zip"
     with pyzipper.AESZipFile(archive, "w", encryption=pyzipper.WZ_AES) as out:
         out.setpassword(b"ellipse_raw_data")
         out.writestr("ratings.csv", buffer.getvalue())
+    training = ["train-1", "gap", "zero", "train-2", "not-in-the-file"]
     monkeypatch.setattr(data, "fetch", lambda key: archive)
-    monkeypatch.setattr(data, "_ellipse", lambda: language([("train-1", "words", "prompt")]))
-    assert data.training_ratings() == {"train-1": [(1.0, 2.0, 3.0, 4.0, 5.0, 1.0), (2.0, 3.0, 4.0, 5.0, 1.0, 2.0)]}
+    monkeypatch.setattr(data, "_ellipse", lambda: language([(i, "words", "prompt") for i in training]))
+
+
+def test_training_ratings_keep_complete_training_essays_only(raters_file):
+    two = [(1.0, 2.0, 3.0, 4.0, 5.0, 1.0), (2.0, 3.0, 4.0, 5.0, 1.0, 2.0)]
+    assert data.training_ratings() == {"train-1": two, "train-2": two}
+
+
+def test_essays_without_ratings_are_counted_in_the_report(raters_file, monkeypatch, tmp_path):
+    monkeypatch.setattr(data, "REPORT", tmp_path / "data_report.json")
+    data.REPORT.write_text('{"sources": {}}', encoding="utf-8")
+    data.add_rating_counts()
+    assert json.loads(data.REPORT.read_text(encoding="utf-8")) == {
+        "sources": {}, "ratings": {"essays_with_two_complete_ratings": 2, "left_out": 3}}
 
 
 def test_only_the_final_run_names_the_test_files():
@@ -205,8 +233,7 @@ def test_only_the_final_run_names_the_test_files():
     assert naming <= allowed
     # The short keys that fetch() takes are another way of naming them.
     keys = ("asap/test.zip", "ellipse/test.zip")
-    assert {f for f in tracked if any(k in (ROOT / f).read_text(encoding="utf-8") for k in keys)} <= allowed | {
-        "tests/test_download.py"}
+    assert {f for f in tracked if any(k in (ROOT / f).read_text(encoding="utf-8") for k in keys)} <= allowed
 
 
 def test_a_missing_grade_is_counted_as_missing():
@@ -237,7 +264,7 @@ def test_an_essay_in_both_asap_and_ellipse_stays_in_fit(corpus, monkeypatch):
     ellipse.loc[2, "text"] = shared
     monkeypatch.setattr(data, "_ellipse", lambda: ellipse)
     monkeypatch.setattr(data, "DEV_SIZE", 4900)
-    monkeypatch.setattr(data, "LANGUAGE_DEV_SHARE", 0.9)
+    monkeypatch.setattr(data, "LANGUAGE_DEV_SHARE", 0.95)
     data.make_splits()
     split = dict(zip(splits(corpus).id, splits(corpus).split))
     assert (split["n0002"], split["l002"]) == ("fit", "fit")
