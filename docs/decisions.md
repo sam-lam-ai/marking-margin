@@ -118,3 +118,9 @@ have been trained on. Drawing ELLIPSE dev from essays without a twin was not pos
 Decision: the model reads at most 1,024 tokens.
 Reason: 1.4% of the fit essays of ASAP 2.0 and ELLIPSE are longer, under the limit of 2% that would have raised it to
 1,536. Of the extra essays 4.6% are longer.
+
+## scikit-learn version
+
+Decision: `scikit-learn` 1.9.0 instead of 1.10.0.
+Reason: a file of 1.10.0 is blocked by Windows' application control on the development machine, so `sklearn.metrics`
+can't be imported. 1.9.0 passes that check. No security setting was changed.
