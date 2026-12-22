@@ -153,47 +153,49 @@ the recipe would hardly try the newer essays at all. The other recipe keeps one 
 ## Text that gets no mark
 
 Decision: before the model reads a text, five values decide whether it is refused: at least 90% of its letters are A to Z;
-it has at least 50 English words; at least 30% of its words are among the 200 commonest English words; it has no more than
-17 code symbols (`{}[]<>=_;`) for every 1,000 letters; and at least 53% of its runs of five words are different. A text
-that fails the check on symbols counts as not English.
+it has at least 50 English words; at least 25% of its words are among the 200 commonest English words; it has no more than
+17 code symbols (`{}[]<>=_;`) for every 1,000 letters; and at least 55% of its runs of five words are different. A row of
+three or more underscores or equals signs counts as one symbol, because worksheets have lines to write on. A text that
+fails the check on symbols counts as not English.
 Reason: the model can be quite sure that nonsense deserves the lowest mark. On the fit essays, whose texts only were used
 for this, the rules refuse:
 
 | Refused as | ASAP 2.0 (16,307 essays) | ELLIPSE (3,520 essays) |
 |---|---|---|
-| not English | 0 | 1 |
+| not English | 0 | 0 |
 | too short | 0 | 2 |
 | repeated | 6 | 2 |
-| in all | 6 (0.037%) | 5 (0.142%) |
+| in all | 6 (0.037%) | 4 (0.114%) |
 
-Of pieces of 50 words, one cut at random from each ASAP 2.0 fit essay, 4 are refused (0.025%).
+Of pieces of 50 words, one cut at random from each ASAP 2.0 fit essay, 1 is refused (0.006%).
 
-Three values were tried for the share of common words.
+The share of common words is 25%, the starting value. Two higher values were tried.
 
-- 25%, the starting value, let through two pieces of code with long comments, whose comments read like English, and one
-  text of invented words inside English grammar.
-- 41% refused all three, but also ordinary formal English: 14 of 24 formal texts, and 267 of the 50-word pieces (1.6%).
-  The share of common words measures style as much as language, so it can't tell commented code from formal prose.
-- 30%, with the check on code symbols, refuses the commented code and none of the formal texts.
+- 41% was meant to catch commented code and one text of invented words. It also refused ordinary formal English, because
+  the share measures style as much as language: 14 of a first set of 24 formal texts, 12 of a second set of 16, and 267 of
+  the 50-word pieces.
+- 30%, together with the check on code symbols, refused none of the first set but 3 of the second.
+- At 25% none of the 40 formal texts is refused. The check on symbols catches the commented code that had led to the
+  higher values.
 
-The share of different runs went from 50% to 53% because a text pasted exactly twice is always just over half.
+The share of different runs went from 50% to 55%, so that every text pasted exactly twice is caught.
 
 The 60 bad inputs written for the tests helped to set these values, so the count on them is not an independent test: 43 of
-the 44 that the rules are meant to catch are refused. Two further sets were written apart from them:
+the 44 that the rules are meant to catch are refused. Three further sets were written apart from them:
 
 - 20 more bad inputs: 16 are refused. The 5 pieces of code among them, all refused, also helped to choose the limit on
   symbols.
-- 24 texts in formal English: none is refused. They are what showed that 41% was too high, and they are now among the
-  tests.
+- The two sets of formal texts. Both helped to choose the share of common words, so they are not an independent test of
+  it either. The first set is now among the tests.
 
-As a check on the limit for symbols, 40-line pieces of program libraries were refused in these shares: 98.5% of 600 in
-Python, 100% of 187 in JavaScript and 93.8% of 336 in TypeScript.
+As a check on the limit for symbols, 40-line pieces of program libraries were refused in these shares: 97.8% of 600 in
+Python, 100% of 187 in JavaScript and 92.9% of 336 in TypeScript.
 
 Decision: the share of letters that are A to Z stays at 90%, although an English essay pasted under a question in Chinese
 can fall below it.
 Reason: the model would read the Chinese too, and it never saw any in training. The page will ask for the essay alone.
 
 Decision: the rules accept that some text which is not an essay gets through to the model. Known kinds are shuffled words,
-invented words inside English grammar, a to-do list written in phrases, and a few pieces of code.
+invented words inside English grammar, a text pasted twice with one more sentence added, some to-do lists and some code.
 Reason: none of the rules looks at word order or at meaning. All 8 shuffled texts among the bad inputs get through, and so
 does 1 of the 8 texts of nonsense, which the tests name.

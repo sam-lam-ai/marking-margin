@@ -2,7 +2,8 @@
 import commonWords from "./common_words.json" with { type: "json" };
 
 const COMMON = new Set(commonWords);
-const SYMBOLS = /[{}[\]<>=_;]/g; // common in code, rare in essays
+// Common in code, rare in essays. A row of three or more _ or = counts once: worksheets have lines to write on.
+const SYMBOLS = /_{3,}|={3,}|[{}[\]<>=_;]/g;
 const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
 
 export function countWords(text) {

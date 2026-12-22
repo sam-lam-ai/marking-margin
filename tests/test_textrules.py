@@ -27,6 +27,8 @@ def test_each_rule():
     assert refusal(french, RULES) == "not_english"
     assert refusal("\n\n".join([ORDINARY[5]] * 5), RULES) == "repeated"
     assert refusal("\n\n".join([ORDINARY[5]] * 2), RULES) == "repeated"  # pasted exactly twice
+    short_double = " ".join(ORDINARY[0].split()[:27])
+    assert refusal(short_double + "\n\n" + short_double, RULES) == "repeated"
     commented_code = [item["text"] for item in BAD if item["kind"] == "code"][-2:]
     assert [refusal(text, RULES) for text in commented_code] == ["not_english"] * 2
 
@@ -34,6 +36,11 @@ def test_each_rule():
 @pytest.mark.parametrize("name, text, expected", make_cases.edge_cases(), ids=lambda value: str(value)[:40])
 def test_limits(name, text, expected):
     assert refusal(text, RULES) == expected
+
+
+def test_lines_to_write_on_do_not_count_as_code():
+    worksheet = "Name: ____________  Class: ______  Date: __________\n\n" + ORDINARY[0]
+    assert refusal(worksheet, RULES) is None
 
 
 def test_nothing_to_read_is_not_english():

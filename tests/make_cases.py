@@ -149,12 +149,15 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
     def mixed(known):
         return " ".join(common[:known] + rare[:100 - known])
 
-    def cycle(words):  # 53 different words over and over give exactly 53 different runs of five
-        return " ".join((common[:53] * 2)[:words])
+    def cycle(words):  # 55 different words over and over give exactly 55 different runs of five
+        return " ".join((common[:55] * 2)[:words])
 
     def padded(letters):  # the 200 common words, then one long word that brings the letters up to the number asked for
         text = " ".join(common)
         return text + " " + "a" * (letters - sum(c.isalpha() for c in text))
+
+    every_symbol = "{}[]<>=_;" * 2  # beside 950 letters from A to Z and 50 others, so that all letters are counted
+    others = padded(950) + " " + "我" * 50 + " "
 
     nine_tenths = " ".join((common * 2)[:300])
     nine_tenths += "a" * (-sum(c.isalpha() for c in nine_tenths) % 9)
@@ -164,10 +167,12 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
                 "he won't come")
 
     return [
-        ("common words exactly on the limit", mixed(30), None),
-        ("common words one under the limit", mixed(29), "not_english"),
-        ("symbols exactly on the limit", padded(1000) + " " + "_" * 17, None),
-        ("symbols one over the limit", padded(1000) + " " + "_" * 18, "not_english"),
+        ("common words exactly on the limit", mixed(25), None),
+        ("common words one under the limit", mixed(24), "not_english"),
+        ("symbols exactly on the limit", others + every_symbol[:17], None),
+        ("symbols one over the limit", others + every_symbol, "not_english"),
+        ("two symbols in a row count twice", padded(1000) + " ==" * 9, "not_english"),
+        ("a longer row counts once", padded(1000) + " ___" * 9 + " =====" * 8, None),
         ("letters exactly on the limit", nine_tenths, None),
         ("runs exactly on the limit", cycle(104), None),
         ("runs just under the limit", cycle(105), "repeated"),
