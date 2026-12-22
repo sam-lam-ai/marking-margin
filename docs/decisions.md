@@ -144,11 +144,11 @@ only and needs no network.
 
 ## Older first, newer last
 
-Decision: in the recipe `older_then_newer` the epochs before the last one warm up over the first 10% of their own steps
-and fall to 0 at their end. The last epoch, on newer essays only, falls on a line of its own from half the peak learning
-rate to 0.
+Decision: in the recipe `older_then_newer` the epochs before the last one, on all essays together, warm up over the
+first 10% of their own steps and fall to 0 at their end. The last epoch, on newer essays only, falls on a line of its own
+from half the peak learning rate to 0.
 Reason: on one straight line over the whole run, the short last epoch would get only 0.5% of the run's learning rate, so
-the recipe would hardly try the newer essays at all. The other recipe keeps one line over all its epochs.
+ending on the newer essays would hardly be tried. The other recipe keeps one line over all its epochs.
 
 ## Text that gets no mark
 
@@ -167,7 +167,8 @@ for this, the rules refuse:
 | repeated | 6 | 2 |
 | in all | 6 (0.037%) | 4 (0.114%) |
 
-Of pieces of 50 words, one cut at random from each ASAP 2.0 fit essay, 1 is refused (0.006%).
+Of pieces of 50 words, one cut at random from each ASAP 2.0 fit essay, 0 to 6 of the 16,307 are refused over ten draws
+(at most 0.04%).
 
 The share of common words is 25%, the starting value. Two higher values were tried.
 
