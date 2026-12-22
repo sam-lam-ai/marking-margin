@@ -4,3 +4,5 @@ number,name,started,recipe,leave_topic,leave_fold
 3,r04,2026-12-22T21:11+00:00,"{""lr"": 5e-05}",,
 4,r05,2026-12-22T21:33+00:00,"{""epochs"": 6}",,
 5,r06,2026-12-22T22:10+00:00,"{""square"": 0.0}",,
+6,r02,2026-12-22T22:32+00:00,"{""standards"": ""older_then_newer""}",,
+7,nt1-cars,2026-12-22T23:15+00:00,"{""square"": 0.0}",Driverless cars,0
