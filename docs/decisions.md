@@ -252,3 +252,44 @@ Decision: the examples are newer fit essays of 150 to 350 words, drawn with seed
 shortest newer fit essay with that mark of at least 150 words (375 and 503 words).
 Reason: no newer or older ASAP 2.0 fit essay with mark 5 or 6 has 350 words or fewer: the shortest have 365 and 497. The
 rule stays as close to the length limit as the essays allow.
+
+## Yardsticks: the 8B model on dev
+
+Measured with `python -m eval.run_llm` (Ollama 0.40.25; the model's digest, the example ids and every figure are in
+`eval/llm_settings.json`). The answers are saved under `var/llm/`, outside git.
+
+Decision: the probabilities are those of the digits 1 to 6 at the first place in the answer where such a digit is written,
+scaled to sum to 1. A saved answer counts as the record: the same request asked again can differ in the third decimal of a
+probability.
+
+Decision: the prompt with the rubric only.
+Reason: on the same 200 dev essays it agreed better with the human marks.
+
+| Prompt, 200 dev essays | qwk | Same mark | Median seconds for each essay |
+|---|---|---|---|
+| rubric | 0.459 | 39.0% | 0.31 |
+| rubric and six examples | 0.340 | 18.0% | 1.32 |
+
+With the examples the model marked higher: it wrote 5 for 62 of the 200 essays and never 1, where the human marks have 6
+essays at 5 or above and 14 at 1.
+
+Decision: the second version relabels the written marks: 1 and 2 become 1, 3 becomes 2, and 4, 5 and 6 stay.
+Reason: the median of the top probability is 0.963, above 0.95, so the average mark under the probabilities would say
+little more than the written mark.
+
+| Rubric prompt, 1,000 dev essays | qwk | Same mark |
+|---|---|---|
+| written marks | 0.395 | 38.7% |
+| relabelled (cross-fitted) | 0.418 | 35.0% |
+
+By topic, written and relabelled: "A Cowboy Who Rode the Waves" 0.441 and 0.327, Driverless cars 0.394 and 0.368,
+Exploring Venus 0.403 and 0.478, Facial action coding system 0.393 and 0.398, The Face on Mars 0.226 and 0.281. No answer
+lacked a mark. For an answer that did, the dev mean (2.997) stands in, which is never the right mark.
+
+The median time for each of the 1,000 essays was 0.37 s. Other work was using the graphics card during the run, so the
+times are not those of an idle card.
+
+Decision: before marking, the essays with the most words and with the most characters (blank space not counted) are marked
+with the longer prompt.
+Reason: a prompt over the limit is refused with an error, and this shows that before a long run. The longer of the two
+prompts had 5,320 of the 8,192 tokens.

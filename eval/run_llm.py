@@ -15,6 +15,7 @@ from marker.data import draw_in_proportion, load_language, load_overall
 from marker.decode import average_mark
 from marker.runs import halves
 from marker.stats import qwk, same
+from marker.textrules import count_words
 
 SETTINGS = ROOT / "eval" / "llm_settings.json"
 ANSWERS = VAR / "llm"
@@ -67,18 +68,25 @@ def _median_seconds(path, ids) -> float:
     return float(np.median([records[i]["seconds"] for i in ids]))
 
 
+def longest_texts(texts: list[str]) -> dict[str, str]:
+    """The two essays likeliest to make the longest prompt. Runs of blank space cost few tokens, so they don't count."""
+    return {"most_words": max(texts, key=count_words),
+            "most_characters": max(texts, key=lambda t: len(" ".join(t.split())))}
+
+
 def main() -> None:
     digest, version = llm.server_info()
     everything = load_overall(extra=True)
     dev = sorted((e for e in everything if e.split == "dev"), key=lambda e: e.id)
     missing = float(np.mean([e.mark for e in dev]))
 
-    # The longest essay at hand, with the longer prompt: it must fit, with its two answer tokens.
-    texts = [e.text for e in everything] + [e.text for e in load_language()]
-    longest = llm.mark_all({"longest": max(texts, key=len)}, "examples", ANSWERS / "longest-examples.jsonl")
-    tokens = llm.saved(ANSWERS / "longest-examples.jsonl")["longest"]["prompt_tokens"]
-    if longest["longest"].mark is None or tokens + llm.OPTIONS["num_predict"] > llm.OPTIONS["num_ctx"]:
-        raise ValueError(f"the longest essay's prompt has {tokens} tokens and the answer was {longest['longest']}")
+    # The longest essays at hand, with the longer prompt: each must fit, with its two answer tokens.
+    path = ANSWERS / "longest-examples.jsonl"
+    longest = longest_texts([e.text for e in everything] + [e.text for e in load_language()])
+    answers = llm.mark_all(longest, "examples", path)
+    tokens = max(llm.saved(path)[name]["prompt_tokens"] for name in longest)
+    if None in [m.mark for m in answers.values()] or tokens + llm.OPTIONS["num_predict"] > llm.OPTIONS["num_ctx"]:
+        raise ValueError(f"the longest essays' prompts have up to {tokens} tokens; the answers were {answers}")
 
     cells = {e.id: (e.topic, e.mark) for e in dev}
     drawn = draw_in_proportion(cells, LLM_PROMPT_DEV, set(cells))

@@ -155,3 +155,11 @@ def test_a_missing_mark_counts_as_the_dev_mean():
 def test_there_are_462_maps_that_never_fall():
     assert len(run_llm.MAPS) == 462
     assert all(list(m) == sorted(m) and len(m) == 6 for m in run_llm.MAPS)
+
+
+def test_the_length_check_is_not_fooled_by_blank_space():
+    padded = "word " * 10 + " " * 5000
+    wordy = "word " * 300
+    spelt_out = "extraordinarily " * 200  # fewer words, more characters once the blanks are squeezed out
+    longest = run_llm.longest_texts([padded, wordy, spelt_out, "short"])
+    assert longest == {"most_words": wordy, "most_characters": spelt_out}
