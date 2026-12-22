@@ -149,3 +149,27 @@ and fall to 0 at their end. The last epoch, on newer essays only, falls on a lin
 rate to 0.
 Reason: on one straight line over the whole run, the short last epoch would get only 0.5% of the run's learning rate, so
 the recipe would hardly try the newer essays at all. The other recipe keeps one line over all its epochs.
+
+## Text that gets no mark
+
+Decision: before the model reads a text, four values decide whether it is refused: at least 90% of its letters are A to Z;
+it has at least 50 English words; at least 41% of its words are among the 200 commonest English words; and at least half
+of its runs of five words are different.
+Reason: the model can be quite sure that nonsense deserves the lowest mark. On the fit essays, whose texts only were used
+for this, the rules refuse:
+
+| Refused as | ASAP 2.0 (16,307 essays) | ELLIPSE (3,520 essays) |
+|---|---|---|
+| not English | 5 | 3 |
+| too short | 0 | 2 |
+| repeated | 4 | 1 |
+| in all | 9 (0.055%) | 6 (0.170%) |
+
+The share of common words started at 25%. That value let through three of the bad inputs written for the tests (invented
+words inside English grammar, and two pieces of code with long comments), and those three set the new value of 41%. All
+44 inputs that the rules are meant to catch are now refused, but the values were settled with them in view, so this count
+is not an independent test of the rules. The higher value also refuses some real essays as not English: 8 of the 19,827.
+
+Decision: no rule looks at the order of words.
+Reason: the four rules count letters, words and repeats only, so a text of shuffled words gets through to the model. All
+8 shuffled texts among the bad inputs do.

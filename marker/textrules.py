@@ -1,0 +1,34 @@
+"""Which texts get no mark. web/refuse.js is the JavaScript twin: change both together.
+
+The model can be quite sure that nonsense deserves a 1, so these rules look at a text before the model does.
+"""
+import json
+import re
+
+from marker.config import MIN_WORDS, ROOT
+
+# "letters": the smallest share of letters that are A to Z. "common": the smallest share of words that are among
+# the 200 commonest in English. "distinct": the smallest share of 5-word sequences that are different.
+RULES = {"letters": 0.9, "min_words": MIN_WORDS, "common": 0.41, "distinct": 0.5}
+COMMON = frozenset(json.loads((ROOT / "web" / "common_words.json").read_text(encoding="utf-8")))
+WORD = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
+
+
+def count_words(text: str) -> int:
+    return len(WORD.findall(text))
+
+
+def refusal(text: str, rules: dict) -> str | None:
+    """Why a text gets no mark ("not_english", "short" or "repeated"), or None if it gets one."""
+    letters = [c for c in text if c.isalpha()]
+    if not letters or sum(c.isascii() for c in letters) / len(letters) < rules["letters"]:
+        return "not_english"
+    words = [word.lower().replace("’", "'") for word in WORD.findall(text)]
+    if len(words) < rules["min_words"]:
+        return "short"
+    if sum(word in COMMON for word in words) / len(words) < rules["common"]:
+        return "not_english"
+    runs = [" ".join(words[i:i + 5]) for i in range(len(words) - 4)]
+    if len(set(runs)) / len(runs) < rules["distinct"]:
+        return "repeated"
+    return None

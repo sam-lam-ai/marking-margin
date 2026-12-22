@@ -1,9 +1,9 @@
-"""Writes the shared cases that hold web/stats.js and web/decode.js to the Python code.
+"""Writes the shared cases that hold web/stats.js, web/decode.js and web/refuse.js to the Python code.
 
     python -m tests.make_cases
 
-tests/fixtures/ then holds the inputs with the answers Python gives. Run it after changing marker/stats.py or
-marker/decode.py; a test fails while the files are out of date.
+tests/fixtures/ then holds the inputs with the answers Python gives. Run it after changing marker/stats.py,
+marker/decode.py, marker/textrules.py or the texts it reads; a test fails while the files are out of date.
 """
 import json
 import random
@@ -15,10 +15,12 @@ import numpy as np
 from marker.config import SEED
 from marker.decode import Settings, average_mark, band, decide, language_scores
 from marker.stats import boot, qwk, same, smd, within
+from marker.textrules import RULES, count_words, refusal
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 STATS_FILE = FIXTURES / "stats_cases.json"
 DECODE_FILE = FIXTURES / "decode_cases.json"
+REFUSAL_FILE = FIXTURES / "refusal_cases.json"
 
 CUTS = (1.5, 2.5, 3.5, 4.5, 5.5)
 BANDS = (2.25, 3.25, 3.75)
@@ -131,14 +133,36 @@ def decode_cases() -> dict:
     return {"cases": cases}
 
 
+def odd_sample() -> str:
+    """The 400-word sample as a visitor might paste it: curly quotes, emoji, Windows line ends, non-breaking spaces."""
+    text = (FIXTURES / "essay_400.txt").read_text(encoding="utf-8")
+    text = text.replace("The first reason is sleep itself.", "The “first” reason is sleep itself. 😴")
+    text = text.replace("the body clock", "a teenager’s body clock").replace("\n", "\r\n")
+    return text.replace(" the ", " the\u00a0")
+
+
+def refusal_cases() -> dict:
+    def case(name, text):
+        return {"name": name, "text": text, "words": count_words(text), "expected": refusal(text, RULES)}
+
+    def read(name):
+        return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+    cases = [case(f"{item['kind']} {n}", item["text"]) for n, item in enumerate(read("bad_inputs.json"))]
+    cases += [case(f"ordinary {n}", text) for n, text in enumerate(read("ordinary_texts.json"))]
+    cases.append(case("sample with odd characters", odd_sample()))
+    return {"rules": RULES, "cases": cases}
+
+
 def render(data: dict) -> bytes:
     """One case to a line, so that a change shows up as a readable difference."""
     groups = [f'"{name}": [\n' + ",\n".join(json.dumps(item, allow_nan=False) for item in items) + "\n]"
+              if isinstance(items, list) else f'"{name}": {json.dumps(items, allow_nan=False)}'
               for name, items in data.items()]
     return ("{\n" + ",\n".join(groups) + "\n}\n").encode("utf-8")
 
 
 if __name__ == "__main__":
-    for path, data in ((STATS_FILE, stats_cases()), (DECODE_FILE, decode_cases())):
+    for path, data in ((STATS_FILE, stats_cases()), (DECODE_FILE, decode_cases()), (REFUSAL_FILE, refusal_cases())):
         path.write_bytes(render(data))
-        print(path.name, {name: len(items) for name, items in data.items()})
+        print(path.name, {name: len(items) for name, items in data.items() if isinstance(items, list)})

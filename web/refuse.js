@@ -1,0 +1,28 @@
+// Which texts get no mark. The twin of marker/textrules.py: change both together.
+import commonWords from "./common_words.json" with { type: "json" };
+
+const COMMON = new Set(commonWords);
+const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+
+export function countWords(text) {
+  return (text.match(WORD) ?? []).length;
+}
+
+/** Why a text gets no mark ("not_english", "short" or "repeated"), or null if it gets one. */
+export function refusal(text, rules) {
+  let letters = 0;
+  let latin = 0;
+  for (const c of text) {
+    if (/\p{L}/u.test(c)) {
+      letters += 1;
+      if (/[A-Za-z]/.test(c)) latin += 1;
+    }
+  }
+  if (letters === 0 || latin / letters < rules.letters) return "not_english";
+  const words = (text.match(WORD) ?? []).map((word) => word.toLowerCase().replaceAll("’", "'"));
+  if (words.length < rules.min_words) return "short";
+  if (words.filter((word) => COMMON.has(word)).length / words.length < rules.common) return "not_english";
+  const runs = words.slice(4).map((_, i) => words.slice(i, i + 5).join(" "));
+  if (new Set(runs).size / runs.length < rules.distinct) return "repeated";
+  return null;
+}
