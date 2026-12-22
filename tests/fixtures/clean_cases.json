@@ -1,0 +1,9 @@
+[
+["nothing to change", "The car is good.\nPeople can read.", "The car is good.\nPeople can read."],
+["non-breaking spaces", "The\u00a0car\u00a0\u00a0is good.\u00a0", "The car  is good. "],
+["narrow and figure non-breaking spaces", "10\u202f000 cars\u2007here", "10 000 cars here"],
+["Windows line ends", "The car.\r\n\r\nPeople.\r\n", "The car.\n\nPeople.\n"],
+["old Mac line ends", "The car.\r\rPeople.\r", "The car.\n\nPeople.\n"],
+["mixed line ends", "a\n\rb\r\r\nc", "a\n\nb\n\nc"],
+["everything else stays", "\u201cCurly\u201d \ud83d\ude00\ttab\u2003wide\u0092s", "\u201cCurly\u201d \ud83d\ude00\ttab\u2003wide\u0092s"]
+]

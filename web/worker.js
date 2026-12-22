@@ -1,6 +1,7 @@
 // The marker, run off the page's main thread so the page stays responsive. Nothing here sends the essay anywhere.
 import * as ort from "./vendor/ort.wasm.min.mjs";
 import { Tokenizer } from "./vendor/tokenizers.min.mjs";
+import { cleanText } from "./clean.js";
 
 let session, tokenizer, maxTokens;
 
@@ -53,7 +54,7 @@ async function load(message) {
 
 async function mark({ id, text }) {
   const start = performance.now();
-  let { ids } = tokenizer.encode(text);
+  let { ids } = tokenizer.encode(cleanText(text));
   const tokens = ids.length;
   const cut = tokens > maxTokens;
   if (cut) ids = [...ids.slice(0, maxTokens - 1), ids[tokens - 1]];  // as encode() in marker/model.py

@@ -40,9 +40,20 @@ class Encoded:
     cut: bool
 
 
+def clean_text(text: str) -> str:
+    """Non-breaking spaces become plain spaces, and every kind of line end becomes "\n".
+
+    Many training essays hold non-breaking spaces, and so does text that visitors paste. web/clean.js is the
+    JavaScript twin.
+    """
+    for space in ("\u00a0", "\u2007", "\u202f"):
+        text = text.replace(space, " ")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def encode(tokenizer, text: str, max_tokens: int) -> Encoded:
     """Token ids of a text. A long text loses its end but keeps [CLS] in front and [SEP] behind."""
-    ids = tokenizer(text, verbose=False)["input_ids"]
+    ids = tokenizer(clean_text(text), verbose=False)["input_ids"]
     total = len(ids)
     if total <= max_tokens:
         return Encoded(ids, total, False)

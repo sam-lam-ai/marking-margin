@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -39,6 +42,24 @@ def test_cut_keeps_end_token():
 def test_short_text_is_not_cut():
     encoded = model.encode(tiny_tokenizer(), essay(14), max_tokens=16)
     assert (len(encoded.ids), encoded.total, encoded.cut) == (16, 16, False)
+
+
+def test_same_clean_up_as_the_browser_on_the_shared_texts():
+    cases = json.loads((Path(__file__).parent / "fixtures" / "clean_cases.json").read_text(encoding="utf-8"))
+    assert len(cases) >= 5
+    for name, text, expected in cases:
+        assert model.clean_text(text) == expected, name
+
+
+def test_encode_cleans_the_text_before_the_tokenizer_sees_it():
+    seen = []
+
+    def tokenizer(text, **options):
+        seen.append(text)
+        return tiny_tokenizer()(text, **options)
+
+    model.encode(tokenizer, "the\u00a0car\r\nis good", max_tokens=16)
+    assert seen == ["the car\nis good"]
 
 
 def test_load_encoder_reads_the_local_folder(monkeypatch, tmp_path):
