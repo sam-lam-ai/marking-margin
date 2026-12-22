@@ -6,6 +6,7 @@ SKILLS = ("cohesion", "syntax", "vocabulary", "phraseology", "grammar", "convent
 SEED = 7
 MIN_WORDS = 50
 MAX_TOKENS = 1024
+SIZE = "68m"  # the Ettin encoder, chosen by the speed test (docs/decisions.md)
 COVERAGE = 0.90
 HANDOVER_SHARE = 0.30
 DEV_SIZE = 1000

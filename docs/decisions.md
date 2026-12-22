@@ -36,3 +36,31 @@ visitors download the file.
 Decision: `quantize_dynamic` with signed 8-bit weights, per channel, on `MatMul` and `Gather`.
 ONNX Runtime ignores the signed and per-channel settings for `Gather`: the embedding table is stored as unsigned 8-bit
 with one scale for the whole table. The method stays, because the effect is small.
+
+## Model size
+
+Decision: the 68M encoder (`jhu-clsp/ettin-encoder-68m`), on one processor thread. The site therefore needs no service
+worker.
+
+Reason: the rule is the largest size that marks a 400-word essay with a median of 5.0 s or less and needs a first visit
+of 100 MB (100,000,000 bytes) or less. The 68M model passes both.
+
+Measured with `node tests/browser/speed.mjs --threads 1` in Chrome 159.0.8154.110 on a laptop with an Intel Core
+i9-14900HX, processor only (WebAssembly), files served without special headers, as GitHub Pages serves them. The sample
+essay is 400 words (466 tokens). Each figure is from 20 runs, after loading and 2 warm-up runs. The output layers were
+untrained, as training does not change speed. The first visit is everything the browser asked for, uncompressed. The
+results are in `eval/results/browser_speed.json`.
+
+| Encoder | Median | Slowest | Model file | First visit |
+|---|---|---|---|---|
+| 17M, 8-bit | 0.14 s | 0.16 s | 17.0 MB | 34.1 MB |
+| 32M, 8-bit | 0.33 s | 0.41 s | 32.2 MB | 49.3 MB |
+| 68M, 8-bit | 0.92 s | 1.00 s | 68.8 MB | 85.9 MB |
+| 68M, 8-bit, visible window | 0.92 s | 1.04 s | 68.8 MB | 85.9 MB |
+| 68M, full precision (for information) | 1.33 s | 1.46 s | 272.8 MB | 289.9 MB |
+
+These times are for this laptop; an older computer will be slower.
+
+The same 8-bit file does not give the same numbers in Python and in Chrome. On the sample essay the token ids were the
+same, and the full-precision file agreed to within 0.000002, but the 8-bit 68M file differed by up to 0.017 in a mark
+probability and 0.26 in a language value (untrained output layers).

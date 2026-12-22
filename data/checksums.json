@@ -1,0 +1,17 @@
+{
+  "ettin-17m/config.json": "7c1465b38440246b9147b4ce3eeafb17077d16537755e30c37a9e7a56fe53cdf",
+  "ettin-17m/pytorch_model.bin": "52843bdbf8baf86dda5bdb6e1d19901d95ee9075ee80347b57b85394a4eef0fd",
+  "ettin-17m/special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+  "ettin-17m/tokenizer.json": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+  "ettin-17m/tokenizer_config.json": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2",
+  "ettin-32m/config.json": "5efc494125d8f38bb5c6ffe7f9fda14e97b270edb747eda336fc755d51288ed2",
+  "ettin-32m/pytorch_model.bin": "f1e9d0b3bd5f454154e267f8f7b00fbba54174a920241041197b6f3f367fa278",
+  "ettin-32m/special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+  "ettin-32m/tokenizer.json": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+  "ettin-32m/tokenizer_config.json": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2",
+  "ettin-68m/config.json": "0b8f2e4c6bff549b5c3fcfcb5da4265d1d24acd7e5159ae6956c7e85ac2de14e",
+  "ettin-68m/pytorch_model.bin": "97ef650cbe35e69c363f28edbbc30be68912130d6a909de3a05714bd7bb1217d",
+  "ettin-68m/special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+  "ettin-68m/tokenizer.json": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+  "ettin-68m/tokenizer_config.json": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2"
+}

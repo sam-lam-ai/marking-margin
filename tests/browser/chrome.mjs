@@ -1,0 +1,135 @@
+// Drive the installed Chrome over its DevTools protocol, with no packages.
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PROFILES = fileURLToPath(new URL("../../var/chrome/", import.meta.url));
+
+/** The path of Chrome (CHROME_PATH, then the usual Windows folders), or null. */
+export function findChrome() {
+  const folders = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA];
+  const paths = [
+    process.env.CHROME_PATH,
+    ...folders.filter(Boolean).map((folder) => join(folder, "Google", "Chrome", "Application", "chrome.exe")),
+  ];
+  return paths.find((path) => path && existsSync(path)) ?? null;
+}
+
+/** Start Chrome with a fresh profile and give back the process and the address of its DevTools socket. */
+function launch(headed) {
+  mkdirSync(PROFILES, { recursive: true });
+  const chrome = spawn(findChrome(), [
+    ...(headed ? [] : ["--headless=new"]),
+    "--remote-debugging-port=0",
+    `--user-data-dir=${mkdtempSync(join(PROFILES, "profile-"))}`,
+    "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
+    "about:blank",
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  const address = new Promise((resolve, reject) => {
+    let log = "";
+    chrome.stderr.on("data", (chunk) => {
+      log += chunk;
+      const found = log.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (found) resolve(found[1]);
+    });
+    chrome.on("error", reject);
+    chrome.on("exit", () => reject(new Error(`Chrome stopped at once:\n${log}`)));
+  });
+  return { chrome, address };
+}
+
+/** A DevTools connection: send(method, params, sessionId) gives a promise, onEvent gets everything else. */
+async function connect(address, onEvent) {
+  const socket = new WebSocket(address);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = () => reject(new Error("Could not connect to Chrome"));
+  });
+  const waiting = new Map();
+  let lastId = 0;
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (!message.id) return onEvent(message);
+    const { resolve, reject } = waiting.get(message.id);
+    waiting.delete(message.id);
+    if (message.error) reject(new Error(message.error.message));
+    else resolve(message.result);
+  };
+  socket.onclose = () => waiting.forEach(({ reject }) => reject(new Error("Chrome closed the connection")));
+  return (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    const id = ++lastId;
+    waiting.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
+  });
+}
+
+/** Open a page in a new Chrome. Always call close() when done. */
+export async function openPage(url, { headed = false } = {}) {
+  const { chrome, address } = launch(headed);
+  const kill = () => chrome.kill();
+  process.on("exit", kill);
+  const exited = new Promise((resolve) => chrome.on("exit", resolve));
+  const requested = [];
+  let send;
+
+  // Record the requests of one target, and do the same for every worker it starts before the worker runs.
+  async function watch(sessionId) {
+    await send("Network.enable", {}, sessionId);
+    await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, sessionId);
+    await send("Runtime.runIfWaitingForDebugger", {}, sessionId);
+  }
+
+  async function close() {
+    if (send) send("Browser.close").catch(() => {});
+    else kill();
+    const timer = setTimeout(kill, 5000);
+    await exited;
+    clearTimeout(timer);
+    process.off("exit", kill);
+  }
+
+  try {
+    send = await connect(await address, ({ method, params }) => {
+      if (method === "Network.requestWillBeSent") requested.push(params.request.url);
+      // A worker can be gone before these calls are answered; that is not a fault.
+      if (method === "Target.attachedToTarget") watch(params.sessionId).catch(() => {});
+    });
+    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    await watch(sessionId);
+    await send("Page.enable", {}, sessionId);
+    const { errorText } = await send("Page.navigate", { url }, sessionId);
+    if (errorText) throw new Error(`Could not open ${url}: ${errorText}`);
+
+    const evaluate = async (js) => {
+      const { result, exceptionDetails } = await send(
+        "Runtime.evaluate", { expression: js, awaitPromise: true, returnByValue: true }, sessionId);
+      if (exceptionDetails) {
+        throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.exception?.value
+          ?? exceptionDetails.text);
+      }
+      return result.value;
+    };
+
+    return {
+      evaluate,
+      /** Ask until the value is truthy, then give it back. */
+      async waitFor(js, ms) {
+        const end = Date.now() + ms;
+        for (;;) {
+          // While the page is still loading, an expression can fail; only running out of time counts.
+          const value = await evaluate(js).catch(() => undefined);
+          if (value) return value;
+          if (Date.now() > end) throw new Error(`Timed out after ${ms} ms waiting for: ${js}`);
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      },
+      requests: () => [...requested],
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
