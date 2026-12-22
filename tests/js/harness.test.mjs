@@ -1,9 +1,10 @@
 // The browser harness itself: the local server, the Chrome driver and the sample essay.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { findChrome, openPage } from "../browser/chrome.mjs";
 import { serve } from "../browser/serve.mjs";
@@ -73,6 +74,16 @@ test("sees a request made by a worker", needsChrome, async () => {
     await page.close();
     await server.close();
   }
+});
+
+test("closing removes the profile folder it made, and no other", needsChrome, async () => {
+  const profiles = fileURLToPath(new URL("../../var/chrome/", import.meta.url));
+  const list = () => (existsSync(profiles) ? readdirSync(profiles).sort() : []);
+  const before = list();
+  const page = await openPage("about:blank");
+  assert.equal(list().length, before.length + 1);
+  await page.close();
+  assert.deepEqual(list(), before);
 });
 
 test("sample has 400 words", () => {

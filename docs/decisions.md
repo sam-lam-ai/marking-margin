@@ -25,17 +25,44 @@ figures for the real model:
 
 - Largest difference in mark probabilities between the full ONNX file and PyTorch, at lengths 1, 2, 256, 257, 513,
   1,024 and 1,536 tokens: 0.000000089.
-- File size: 6,556,374 bytes in full precision, 1,668,812 bytes in 8-bit (25%).
+- File size: 6,556,374 bytes in full precision, 1,864,133 bytes with 8-bit weights (28%).
 
 Decision: after the export, remove the notes the exporter attaches to every node.
-Reason: they hold the paths of the source files on the computer that ran the export, `quantize_dynamic` keeps them, and
+Reason: they hold the paths of the source files on the computer that ran the export, the 8-bit step keeps them, and
 visitors download the file.
 
 ## 8-bit weights
 
-Decision: `quantize_dynamic` with signed 8-bit weights, per channel, on `MatMul` and `Gather`.
-ONNX Runtime ignores the signed and per-channel settings for `Gather`: the embedding table is stored as unsigned 8-bit
-with one scale for the whole table. The method stays, because the effect is small.
+Decision: the file stores the large weight tables as signed 8-bit numbers and computes in full precision. A standard
+`DequantizeLinear` node (no zero point, range -127 to 127) turns each table back into full-precision numbers when the
+file runs. A weight used in a multiplication (`MatMul`, `Gemm`) has one scale for each output column; the embedding
+table has one for each word. Biases, norms and small constants stay as they are.
+
+A `MatMul` table is stored turned round (one output column in each stored row), followed by a `Transpose`.
+Reason: stored the plain way, ONNX Runtime's optimiser merges `DequantizeLinear` and `MatMul` into one low-precision
+step (`MatMulNBits`). On the tiny test network that moved a mark probability by up to 0.01 between optimiser on and off.
+The session setting `session.disable_quant_qdq` also stops the merge, but every program that loads the file would have
+to set it, so the file is written in a way that needs no setting. A test compares the file with the optimiser on and off.
+
+The method tried first was `quantize_dynamic` (signed 8-bit, per channel, `MatMul` and `Gather`), which also does the
+sums in 8 bits. It was dropped because the results of one file depended on where it ran, so published results would not
+have held for what a visitor sees. On the 400-word sample essay, with untrained output layers, so the figures show
+differences between ways of running and say nothing about accuracy:
+
+| Largest difference in a mark probability / a language value | `quantize_dynamic` | Stored in 8 bits |
+|---|---|---|
+| 17M, against PyTorch | 0.041 / 0.32 | 0.0040 / 0.028 |
+| 32M, against PyTorch | 0.078 / 0.58 | 0.0078 / 0.040 |
+| 68M, against PyTorch | 0.029 / 0.51 | 0.0030 / 0.072 |
+| 68M, Chrome against Python | 0.017 / 0.26 | 0.0000001 / 0.000002 |
+| 68M, optimiser on against off | 0.0098 / 0.060 | under 0.000001 / 0.000001 |
+
+With the stored 8-bit file, Chrome and Python differed by at most 0.000003 over all three sizes, with the whole essay
+and cut to 100 tokens. An emulation of an x86 processor without VNNI, which cuts off large 8-bit sums, had moved the
+`quantize_dynamic` 68M file by 0.29 to 0.42 in a mark probability; the stored 8-bit file has no 8-bit sums. It has not
+been run on such a processor.
+
+The price is time: the sums are as slow as in full precision. The files are about the same size as before.
 
 ## Model size
 
@@ -45,22 +72,22 @@ worker.
 Reason: the rule is the largest size that marks a 400-word essay with a median of 5.0 s or less and needs a first visit
 of 100 MB (100,000,000 bytes) or less. The 68M model passes both.
 
-Measured with `node tests/browser/speed.mjs --threads 1` in Chrome 159.0.8154.110 on a laptop with an Intel Core
-i9-14900HX, processor only (WebAssembly), files served without special headers, as GitHub Pages serves them. The sample
-essay is 400 words (466 tokens). Each figure is from 20 runs, after loading and 2 warm-up runs. The output layers were
-untrained, as training does not change speed. The first visit is everything the browser asked for, uncompressed. The
-results are in `eval/results/browser_speed.json`.
+Measured with `node tests/browser/speed.mjs --threads 1` (`--headed` for the visible window) in Chrome 159.0.8154.110 on
+a laptop with an Intel Core i9-14900HX, processor only (WebAssembly), files served without special headers, as GitHub
+Pages serves them. The sample essay is 400 words (466 tokens). Each figure is from 20 runs, after loading and 2 warm-up
+runs. The output layers were untrained, as training does not change speed. The first visit is everything the browser
+asked for, uncompressed. The results are in `eval/results/browser_speed.json`.
 
-| Encoder | Median | Slowest | Model file | First visit |
+| Encoder | Headless: median, slowest | Visible window: median, slowest | Model file | First visit |
 |---|---|---|---|---|
-| 17M, 8-bit | 0.14 s | 0.16 s | 17.0 MB | 34.1 MB |
-| 32M, 8-bit | 0.33 s | 0.41 s | 32.2 MB | 49.3 MB |
-| 68M, 8-bit | 0.92 s | 1.00 s | 68.8 MB | 85.9 MB |
-| 68M, 8-bit, visible window | 0.92 s | 1.04 s | 68.8 MB | 85.9 MB |
-| 68M, full precision (for information) | 1.33 s | 1.46 s | 272.8 MB | 289.9 MB |
+| 17M | 0.46 s, 0.49 s | 0.17 s, 0.22 s | 17.1 MB | 34.3 MB |
+| 32M | 1.24 s, 1.30 s | 0.45 s, 0.54 s | 32.3 MB | 49.5 MB |
+| 68M | 3.76 s, 3.87 s | 1.30 s, 1.38 s | 68.9 MB | 86.0 MB |
+| 68M, full precision (for information) | 1.33 s, 1.46 s | not recorded | 272.8 MB | 289.9 MB |
 
-These times are for this laptop; an older computer will be slower.
-
-The same 8-bit file does not give the same numbers in Python and in Chrome. On the sample essay the token ids were the
-same, and the full-precision file agreed to within 0.000002, but the 8-bit 68M file differed by up to 0.017 in a mark
-probability and 0.26 in a language value (untrained output layers).
+The headless times of the last measurement are about three times the visible-window times, and the full-precision figure
+was taken earlier, when headless Chrome ran at full speed. In the later state the full-precision file also took about
+3.7 s headless and 1.3 s in a visible window, and the `quantize_dynamic` 68M file took 2.85 s headless against 0.92 s
+earlier. So the slowdown belongs to how this laptop ran headless Chrome at that time, not to the file. The cause was not
+established. Visitors use a visible window, and the 68M model passes the rule either way. These times are for this
+laptop; an older computer will be slower.

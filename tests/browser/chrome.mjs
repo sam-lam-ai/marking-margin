@@ -1,6 +1,7 @@
 // Drive the installed Chrome over its DevTools protocol, with no packages.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,13 +17,14 @@ export function findChrome() {
   return paths.find((path) => path && existsSync(path)) ?? null;
 }
 
-/** Start Chrome with a fresh profile and give back the process and the address of its DevTools socket. */
+/** Start Chrome with a fresh profile: the process, the profile folder and the address of its DevTools socket. */
 function launch(headed) {
   mkdirSync(PROFILES, { recursive: true });
+  const profile = mkdtempSync(join(PROFILES, "profile-"));
   const chrome = spawn(findChrome(), [
     ...(headed ? [] : ["--headless=new"]),
     "--remote-debugging-port=0",
-    `--user-data-dir=${mkdtempSync(join(PROFILES, "profile-"))}`,
+    `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
     "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
@@ -36,7 +38,7 @@ function launch(headed) {
     chrome.on("error", reject);
     chrome.on("exit", () => reject(new Error(`Chrome stopped at once:\n${log}`)));
   });
-  return { chrome, address };
+  return { chrome, profile, address };
 }
 
 /** A DevTools connection: send(method, params, sessionId) gives a promise, onEvent gets everything else. */
@@ -64,9 +66,9 @@ async function connect(address, onEvent) {
   });
 }
 
-/** Open a page in a new Chrome. Always call close() when done. */
+/** Open a page in a new Chrome. Always call close() when done: it stops Chrome and removes the profile. */
 export async function openPage(url, { headed = false } = {}) {
-  const { chrome, address } = launch(headed);
+  const { chrome, profile, address } = launch(headed);
   const kill = () => chrome.kill();
   process.on("exit", kill);
   const exited = new Promise((resolve) => chrome.on("exit", resolve));
@@ -87,6 +89,8 @@ export async function openPage(url, { headed = false } = {}) {
     await exited;
     clearTimeout(timer);
     process.off("exit", kill);
+    // Only the folder made above. Chrome can hold its files for a moment after it stops, hence the retries.
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 
   try {

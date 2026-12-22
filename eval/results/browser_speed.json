@@ -1,54 +1,4 @@
 {
-  "sizes": [
-    {
-      "size": "17m",
-      "threads": 1,
-      "headed": false,
-      "median_s": 0.138,
-      "slowest_s": 0.162,
-      "runs": 20,
-      "tokens": 466,
-      "model_bytes": 16970474,
-      "first_visit_bytes": 34091500,
-      "chrome": "159.0.8154.110"
-    },
-    {
-      "size": "32m",
-      "threads": 1,
-      "headed": false,
-      "median_s": 0.325,
-      "slowest_s": 0.41,
-      "runs": 20,
-      "tokens": 466,
-      "model_bytes": 32184605,
-      "first_visit_bytes": 49305631,
-      "chrome": "159.0.8154.110"
-    },
-    {
-      "size": "68m",
-      "threads": 1,
-      "headed": false,
-      "median_s": 0.921,
-      "slowest_s": 1.002,
-      "runs": 20,
-      "tokens": 466,
-      "model_bytes": 68816679,
-      "first_visit_bytes": 85937705,
-      "chrome": "159.0.8154.110"
-    },
-    {
-      "size": "68m",
-      "threads": 1,
-      "headed": true,
-      "median_s": 0.924,
-      "slowest_s": 1.039,
-      "runs": 20,
-      "tokens": 466,
-      "model_bytes": 68816679,
-      "first_visit_bytes": 85937705,
-      "chrome": "159.0.8154.110"
-    }
-  ],
   "full_precision_68m": {
     "size": "68m",
     "threads": 1,
@@ -60,5 +10,79 @@
     "model_bytes": 272764226,
     "first_visit_bytes": 289885252,
     "chrome": "159.0.8154.110"
-  }
+  },
+  "sizes": [
+    {
+      "size": "17m",
+      "threads": 1,
+      "headed": false,
+      "median_s": 0.462,
+      "slowest_s": 0.486,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 17141207,
+      "first_visit_bytes": 34262233,
+      "chrome": "159.0.8154.110"
+    },
+    {
+      "size": "32m",
+      "threads": 1,
+      "headed": false,
+      "median_s": 1.241,
+      "slowest_s": 1.297,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 32332425,
+      "first_visit_bytes": 49453451,
+      "chrome": "159.0.8154.110"
+    },
+    {
+      "size": "68m",
+      "threads": 1,
+      "headed": false,
+      "median_s": 3.761,
+      "slowest_s": 3.868,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 68897659,
+      "first_visit_bytes": 86018685,
+      "chrome": "159.0.8154.110"
+    },
+    {
+      "size": "68m",
+      "threads": 1,
+      "headed": true,
+      "median_s": 1.296,
+      "slowest_s": 1.379,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 68897659,
+      "first_visit_bytes": 86018685,
+      "chrome": "159.0.8154.110"
+    },
+    {
+      "size": "17m",
+      "threads": 1,
+      "headed": true,
+      "median_s": 0.174,
+      "slowest_s": 0.218,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 17141207,
+      "first_visit_bytes": 34262233,
+      "chrome": "159.0.8154.110"
+    },
+    {
+      "size": "32m",
+      "threads": 1,
+      "headed": true,
+      "median_s": 0.453,
+      "slowest_s": 0.544,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 32332425,
+      "first_visit_bytes": 49453451,
+      "chrome": "159.0.8154.110"
+    }
+  ]
 }

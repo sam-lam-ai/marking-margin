@@ -4,6 +4,7 @@ import pytest
 torch = pytest.importorskip("torch")
 pytest.importorskip("transformers")
 onnx = pytest.importorskip("onnx")
+import onnx.numpy_helper  # noqa: E402
 onnxruntime = pytest.importorskip("onnxruntime")
 
 from marker.config import ROOT  # noqa: E402
@@ -70,7 +71,50 @@ def test_8bit_file_is_smaller_and_close(files):
     assert (folder / "small.onnx").stat().st_size < 0.4 * (folder / "full.onnx").stat().st_size
     for length in LENGTHS:
         ids = some_ids(length)
-        np.testing.assert_allclose(run(folder / "small.onnx", ids)[0], run(folder / "full.onnx", ids)[0], atol=0.05)
+        small, full = run(folder / "small.onnx", ids), run(folder / "full.onnx", ids)
+        np.testing.assert_allclose(small[0], full[0], atol=0.01)
+        np.testing.assert_allclose(small[1], full[1], atol=0.05)
+
+
+def test_8bit_weights_have_a_scale_for_each_column_and_each_word(files):
+    full = onnx.load(files[1] / "full.onnx").graph
+    small = onnx.load(files[1] / "small.onnx").graph
+    before = {t.name: onnx.numpy_helper.to_array(t) for t in full.initializer if len(t.dims) == 2}
+    after = {t.name: onnx.numpy_helper.to_array(t) for t in small.initializer}
+    made_by = {node.output[0]: node for node in small.node}
+    tables = {}  # weight name -> the table with one row for each thing that gets its own scale
+    for node in full.node:
+        if node.op_type == "MatMul" and node.input[1] in before:
+            tables[node.input[1]] = before[node.input[1]].T  # a row for each output column
+        elif node.op_type == "Gemm" and node.input[1] in before:
+            assert [a.i for a in node.attribute if a.name == "transB"] == [1]
+            tables[node.input[1]] = before[node.input[1]]  # already a row for each output
+        elif node.op_type == "Gather" and node.input[0] in before:
+            tables[node.input[0]] = before[node.input[0]]  # a row for each word
+    assert {node.op_type for node in full.node if set(node.input) & set(tables)} == {"MatMul", "Gemm", "Gather"}
+    assert not set(tables) & set(after), "no full-precision copy left"
+    for name, table in tables.items():
+        node = made_by[name]
+        if node.op_type == "Transpose":
+            node = made_by[node.input[0]]
+        assert node.op_type == "DequantizeLinear" and len(node.input) == 2, "no zero point"
+        assert [a.i for a in node.attribute if a.name == "axis"] == [0]
+        stored, scale = after[node.input[0]], after[node.input[1]]
+        assert stored.dtype == np.int8 and stored.shape == table.shape and scale.shape == (len(table),)
+        assert (np.abs(stored.astype(int)).max(axis=1) == 127).all()  # each scale fits its own row
+        assert (np.abs(stored * scale[:, None] - table) <= scale[:, None] / 2 + 1e-7).all()
+
+
+def test_8bit_file_does_not_depend_on_the_optimiser(files):
+    options = onnxruntime.SessionOptions()
+    options.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_DISABLE_ALL
+    path = str(files[1] / "small.onnx")
+    plain = onnxruntime.InferenceSession(path, options, providers=["CPUExecutionProvider"])
+    for length in LENGTHS:
+        ids = some_ids(length)
+        feed = {"input_ids": ids, "attention_mask": np.ones_like(ids)}
+        for one, other in zip(plain.run(["probs", "language"], feed), run(path, ids)):
+            np.testing.assert_allclose(one, other, atol=1e-4)
 
 
 def test_raw_gives_the_file_outputs_for_a_text(files):

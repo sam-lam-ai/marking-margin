@@ -21,8 +21,7 @@ class RawMark:
 
 class OnnxMarker:
     def __init__(self, path: Path, tokenizer_dir: Path, max_tokens: int = MAX_TOKENS):
-        # One thread per essay: the number of cores does not change the result, and raw_many can run essays side by
-        # side. Another kind of processor can change it: x86 processors without VNNI clip large 8-bit sums.
+        # One thread per essay: the number of cores does not change the result, and raw_many can run essays side by side.
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = 1
         options.inter_op_num_threads = 1
