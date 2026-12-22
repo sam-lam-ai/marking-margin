@@ -1,4 +1,13 @@
 {
+  "asap/rubric.docx": "578edb71fd66c5f51e99b8d8bc24b038fcf819d91ad896d118b3736711c46403",
+  "asap/test.zip": "1a88bebe7a0777eca6f8243eae6457e72a9270cfca1da0cd35131e03043ec285",
+  "asap/train.zip": "aec01e98eb16cc3bc3828010ca053a09daecc2821dd2105f8a7333089271beb4",
+  "csee/data.csv": "ddca4267564ceedd251b6f3ff366043590d5014f4e4be53e74279cf4178d3e74",
+  "csee/rubrics.md": "3e28f4ffb2f8df134df77b6b6b2191f6c62037bdb1f84ad94e59f409584c5188",
+  "ellipse/raw_ratings.zip": "f9c3cede2d54144225e0651af6415137f7da07f2d2955e8f8587896c293d5e85",
+  "ellipse/rubrics.docx": "0c0ac5dfa6ae89c9c99ffe483c13ea4a57e8152a1472797e1fe361c2c203efdc",
+  "ellipse/test.zip": "9ecddfcda83f6a99c8a24dda47fb1c30673fedeaf578a0fadac6645fd151a2f8",
+  "ellipse/train.csv": "782344e99668a3ff508d7410c0eb6e36da70f3b28f81c96e367f1ca04924b06c",
   "ettin-17m/config.json": "7c1465b38440246b9147b4ce3eeafb17077d16537755e30c37a9e7a56fe53cdf",
   "ettin-17m/pytorch_model.bin": "52843bdbf8baf86dda5bdb6e1d19901d95ee9075ee80347b57b85394a4eef0fd",
   "ettin-17m/special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
@@ -13,5 +22,7 @@
   "ettin-68m/pytorch_model.bin": "97ef650cbe35e69c363f28edbbc30be68912130d6a909de3a05714bd7bb1217d",
   "ettin-68m/special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
   "ettin-68m/tokenizer.json": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
-  "ettin-68m/tokenizer_config.json": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2"
+  "ettin-68m/tokenizer_config.json": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2",
+  "persuade/test.zip": "51c907f90b1303d610e8fcd8c0cbf3656ec88116bc34b60b93794affa77facb2",
+  "persuade/train.csv": "f61319edd8bf16a982711ea0399fad59c05afaec05cdf0767f16a2c05c467e23"
 }

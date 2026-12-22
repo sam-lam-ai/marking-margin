@@ -1,0 +1,212 @@
+{
+  "sources": {
+    "asap": 17307,
+    "persuade": 25996,
+    "ellipse": 3911
+  },
+  "newer": {
+    "essays": 4427,
+    "topic": {
+      "\"A Cowboy Who Rode the Waves\"": 273,
+      "Driverless cars": 1614,
+      "Exploring Venus": 1154,
+      "Facial action coding system": 875,
+      "The Face on Mars": 511
+    },
+    "grade": {
+      "10": 3643,
+      "6": 273,
+      "8": 511
+    },
+    "mark": {
+      "1": 306,
+      "2": 1009,
+      "3": 1667,
+      "4": 1299,
+      "5": 131,
+      "6": 15
+    }
+  },
+  "older": {
+    "essays": 12880,
+    "topic": {
+      "\"A Cowboy Who Rode the Waves\"": 1375,
+      "Car-free cities": 1959,
+      "Does the electoral college work?": 2046,
+      "Driverless cars": 1886,
+      "Exploring Venus": 1863,
+      "Facial action coding system": 2168,
+      "The Face on Mars": 1583
+    },
+    "grade": {
+      "10": 7876,
+      "6": 1375,
+      "8": 1583,
+      "9": 2046
+    },
+    "mark": {
+      "1": 946,
+      "2": 3714,
+      "3": 4613,
+      "4": 2627,
+      "5": 839,
+      "6": 141
+    }
+  },
+  "extra": {
+    "essays": 13074,
+    "topic": {
+      "Cell phones at school": 1655,
+      "Community service": 1539,
+      "Distance learning": 2128,
+      "Grades for extracurricular activities": 1623,
+      "Mandatory extracurricular activities": 1666,
+      "Phones and driving": 1168,
+      "Seeking multiple opinions": 1547,
+      "Summer projects": 1748
+    },
+    "grade": {
+      "10": 399,
+      "11": 3071,
+      "12": 386,
+      "8": 8030,
+      "9": 20,
+      "missing": 1168
+    },
+    "mark": {
+      "1": 80,
+      "2": 1970,
+      "3": 3743,
+      "4": 4094,
+      "5": 2456,
+      "6": 731
+    }
+  },
+  "matches": {
+    "exact": 12873,
+    "near_copy": 7
+  },
+  "near_copies": {
+    "training_pairs": 192,
+    "training_essays_with_a_copy": 90,
+    "newer_kept_out_of_dev": 4,
+    "ellipse_pairs": 0,
+    "ellipse_pairs_in_different_folds": 0,
+    "ellipse_essays_also_in_asap": 0,
+    "ellipse_essays_also_in_extra": 454
+  },
+  "dev": {
+    "essays": 1000,
+    "topic_and_mark": {
+      "\"A Cowboy Who Rode the Waves\"": {
+        "1": 4,
+        "2": 17,
+        "3": 30,
+        "4": 10
+      },
+      "Driverless cars": {
+        "1": 9,
+        "2": 60,
+        "3": 130,
+        "4": 148,
+        "5": 16,
+        "6": 1
+      },
+      "Exploring Venus": {
+        "1": 38,
+        "2": 73,
+        "3": 98,
+        "4": 47,
+        "5": 4,
+        "6": 1
+      },
+      "Facial action coding system": {
+        "1": 5,
+        "2": 33,
+        "3": 81,
+        "4": 70,
+        "5": 9,
+        "6": 1
+      },
+      "The Face on Mars": {
+        "1": 13,
+        "2": 45,
+        "3": 37,
+        "4": 19,
+        "5": 1
+      }
+    }
+  },
+  "ellipse": {
+    "split": {
+      "dev": 391,
+      "fit": 3520
+    },
+    "fold": {
+      "0": 770,
+      "1": 788,
+      "2": 780,
+      "3": 787,
+      "4": 786
+    },
+    "topics": 44
+  },
+  "newer_groups": {
+    "english_learner": {
+      "No": 3252,
+      "Yes": 1072,
+      "missing": 103
+    },
+    "low_income": {
+      "Economically disadvantaged": 3360,
+      "Not economically disadvantaged": 1053,
+      "missing": 14
+    },
+    "disability": {
+      "Identified as having disability": 478,
+      "Not identified as having disability": 3935,
+      "missing": 14
+    },
+    "gender": {
+      "F": 2146,
+      "M": 2267,
+      "missing": 14
+    },
+    "ethnicity": {
+      "American Indian/Alaskan Native": 24,
+      "Asian/Pacific Islander": 440,
+      "Black/African American": 971,
+      "Hispanic/Latino": 1455,
+      "Two or more races/Other": 488,
+      "White": 1034,
+      "missing": 15
+    }
+  },
+  "left_out": {
+    "asap": {
+      "no_text": 0,
+      "no_mark": 0
+    },
+    "persuade": {
+      "no_text": 0,
+      "no_mark": 0,
+      "copy_of_a_language_dev_essay": 47
+    },
+    "ellipse": {
+      "no_text": 0,
+      "no_mark": 0
+    }
+  },
+  "tokens": {
+    "fit_asap_and_ellipse": {
+      "essays": 19827,
+      "share_above_1024": 0.01357,
+      "share_above_1536": 0.00066
+    },
+    "extra": {
+      "essays": 13074,
+      "share_above_1024": 0.04628,
+      "share_above_1536": 0.00061
+    }
+  }
+}

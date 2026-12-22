@@ -19,6 +19,8 @@ def server():
         def do_GET(self):
             seen.append((self.path, self.headers["User-Agent"]))
             self.send_response(200)
+            if self.path == "/page":
+                self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(BODY)))
             self.end_headers()
             self.wfile.write(BODY[:10] if self.path == "/short" else BODY)
@@ -77,8 +79,25 @@ def test_fetch_keeps_no_partial_file(server, monkeypatch, tmp_path, path, size):
     assert list(target.parent.iterdir()) == []
 
 
+def test_fetch_refuses_a_web_page(server, monkeypatch, tmp_path):
+    url, _ = server
+    target = add_file(monkeypatch, tmp_path, url + "/page", None)
+    with pytest.raises(OSError, match="web page"):
+        download.fetch("test")
+    assert list(target.parent.iterdir()) == []
+    assert not (tmp_path / "data" / "checksums.json").exists()
+
+
+def test_dataset_files_are_pinned_and_stay_out_of_git():
+    datasets = {key: f for key, f in download.FILES.items() if not key.startswith("ettin-")}
+    assert sorted({key.split("/")[0] for key in datasets}) == ["asap", "csee", "ellipse", "persuade"]
+    assert all(f.target.startswith("data/raw/") for f in datasets.values())
+    assert datasets["asap/train.zip"].size == 11_240_696
+    assert datasets["ellipse/train.csv"].size == 9_861_486
+
+
 def test_ettin_files_are_pinned():
-    assert len(download.FILES) == 15
+    assert len([key for key in download.FILES if key.startswith("ettin-")]) == 15
     weights = download.FILES["ettin-68m/pytorch_model.bin"]
     assert weights.url == ("https://huggingface.co/jhu-clsp/ettin-encoder-68m/resolve/"
                            "ac19ae4bc51093b31c475665ac872a936d056cc2/pytorch_model.bin")

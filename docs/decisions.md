@@ -99,3 +99,22 @@ results are in `eval/results/browser_speed.json`.
 All rows were taken on mains power. The visible-window rows were taken before `speed.mjs` checked that the window stayed
 uncovered. The full-precision row was taken when headless Chrome happened to run fast, so it can't be compared with the
 68M headless row. These times are for this laptop; an older computer will be slower.
+
+## Data and splits
+
+The figures are in `data/data_report.json`, written by `python -m marker.data`. The splits are in `data/splits.csv`
+(ids only).
+
+- Older and newer essays: 12,880 of the 17,307 ASAP 2.0 training essays are in PERSUADE 2.0 (12,873 with the same
+  text, 7 as near-copies), including every essay on the two topics in `GRADE9_TOPICS`. ASAP 2.0 lists "Car-free cities"
+  under grade 10. The other 4,427 essays are on the five topics of `TEST_TOPICS`.
+
+Decision: copies are looked for between ELLIPSE and the marked essays too, not only within each file. A PERSUADE essay
+that is also an ELLIPSE dev essay is left out of the extra essays.
+Reason: 454 ELLIPSE training essays are also among the extra PERSUADE essays, 47 of them in ELLIPSE dev, so they would
+have been trained on. Drawing ELLIPSE dev from essays without a twin was not possible: most essays of the topic
+"Distance learning" have one.
+
+Decision: the model reads at most 1,024 tokens.
+Reason: 1.4% of the fit essays of ASAP 2.0 and ELLIPSE are longer, under the limit of 2% that would have raised it to
+1,536. Of the extra essays 4.6% are longer.

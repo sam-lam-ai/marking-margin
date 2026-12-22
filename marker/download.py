@@ -37,6 +37,27 @@ FILES: dict[str, RemoteFile] = {
     for name in ETTIN_NAMES
 }
 
+_ASAP = "https://raw.githubusercontent.com/scrosseye/ASAP_2.0/060ab225ca0984c0bf43ff222bf6bb2bc6195b6f/"
+_ELLIPSE = "https://raw.githubusercontent.com/scrosseye/ELLIPSE-Corpus/710963bbf1acf23a28e40643d9f937d06f047dd4/"
+_DRIVE = "https://drive.usercontent.google.com/download?export=download&confirm=t&id="
+_CSEE = ("https://huggingface.co/datasets/Xiaochr/Chinese-Student-English-Essay/resolve/"
+         "4b3c29ea6aa66862ab77fe789efd127188fe0adf/")
+# key: (address, bytes). The two test sets are opened only by the final run.
+_DATASETS = {
+    "asap/train.zip": (_ASAP + "ASAP_2_Final_github_train.zip", 11_240_696),
+    "asap/test.zip": (_ASAP + "ASAP_2_Final_github_test.zip", 4_377_278),
+    "asap/rubric.docx": (_ASAP + "asap_scoring_rubric.docx", None),
+    "ellipse/train.csv": (_ELLIPSE + "ELLIPSE_Final_github_train.csv", 9_861_486),
+    "ellipse/test.zip": (_ELLIPSE + "ELLIPSE_Final_github_test.zip", 1_900_327),
+    "ellipse/raw_ratings.zip": (_ELLIPSE + "ellipsis_raw_rater_scores_anon_all_essay.zip", 6_227_206),
+    "ellipse/rubrics.docx": (_ELLIPSE + "ELL_Rubrics.docx", None),
+    "persuade/train.csv": (_DRIVE + "13phHyDzIsb0MHyJr6q-B-qIa9P2tM135", None),
+    "persuade/test.zip": (_DRIVE + "1K1SIJiG-2zWgMlTzxQeYOcLwOsFaVel1", None),
+    "csee/data.csv": (_CSEE + "CSEE_data.csv", 14_936_593),
+    "csee/rubrics.md": (_CSEE + "rubrics.md", None),
+}
+FILES.update({key: RemoteFile(url, f"data/raw/{key}", size) for key, (url, size) in _DATASETS.items()})
+
 
 def fetch(key: str) -> Path:
     """Download FILES[key] unless it is already complete, and return its path.
@@ -53,6 +74,9 @@ def fetch(key: str) -> Path:
     try:
         request = urllib.request.Request(remote.url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(request, timeout=60) as response, part.open("wb") as out:
+            # Google Drive answers a failed download with a page and a success status.
+            if response.headers.get_content_type() == "text/html":
+                raise OSError(f"{key}: the server sent a web page instead of the file")
             announced = response.headers.get("Content-Length")
             while chunk := response.read(1 << 20):
                 out.write(chunk)
@@ -75,3 +99,8 @@ def _log_checksum(key: str, sha256: str) -> None:
     sums = json.loads(log.read_text(encoding="utf-8")) if log.is_file() else {}
     sums[key] = sha256
     log.write_text(json.dumps(sums, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    for key in _DATASETS:
+        print(key, fetch(key).stat().st_size, flush=True)
