@@ -1,6 +1,7 @@
 """Turn the trained network into the one ONNX file that Python and the browser both run."""
 from pathlib import Path
 
+import onnx
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
 
@@ -31,9 +32,27 @@ def export_onnx(model: EssayMarker, path: Path) -> None:
             opset_version=18, external_data=False, verbose=False)
     finally:
         model.train(was_training)
+    _remove_node_metadata(path)
+
+
+def _remove_node_metadata(path: Path) -> None:
+    """The exporter notes on every node which source file it came from. Visitors download the file, so drop that."""
+    exported = onnx.load(path)
+    nodes = list(exported.graph.node) + [node for function in exported.functions for node in function.node]
+    while nodes:
+        node = nodes.pop()
+        del node.metadata_props[:]
+        for attribute in node.attribute:  # some nodes hold graphs of their own, such as the branches of an If
+            for graph in (attribute.g, *attribute.graphs):
+                nodes.extend(graph.node)
+    onnx.save(exported, path)
 
 
 def to_8bit(full: Path, small: Path) -> None:
-    """Store the large weight tables (MatMul and Gather) as signed 8-bit numbers, one scale per channel."""
+    """Store the large weight tables as 8-bit numbers.
+
+    MatMul weights become signed, with one scale per channel. ONNX Runtime ignores both settings for Gather: the
+    embedding table is stored unsigned, with one scale for the whole table.
+    """
     quantize_dynamic(full, small, weight_type=QuantType.QInt8, per_channel=True,
                      op_types_to_quantize=["MatMul", "Gather"])

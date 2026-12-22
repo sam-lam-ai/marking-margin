@@ -45,7 +45,7 @@ def fetch(key: str) -> Path:
     """
     remote = FILES[key]
     target = ROOT / remote.target
-    if target.is_file() and remote.size in (None, target.stat().st_size):
+    if target.is_file() and (remote.size is None or target.stat().st_size == remote.size):
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
@@ -58,9 +58,10 @@ def fetch(key: str) -> Path:
                 out.write(chunk)
                 digest.update(chunk)
                 received += len(chunk)
-        for expected in (None if announced is None else int(announced), remote.size):
-            if expected is not None and received != expected:
-                raise OSError(f"{key}: received {received} bytes, expected {expected}")
+        if announced is not None and received != int(announced):
+            raise OSError(f"{key}: received {received} bytes, the server announced {announced}")
+        if remote.size is not None and received != remote.size:
+            raise OSError(f"{key}: received {received} bytes, expected {remote.size}")
         os.replace(part, target)
     finally:
         part.unlink(missing_ok=True)

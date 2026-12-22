@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 import torch
 from torch import nn
-from transformers import AutoModel, AutoTokenizer
+from transformers import AutoModel, AutoTokenizer, PreTrainedTokenizerBase
 
 from marker.config import MARKS, SKILLS, VAR
 
@@ -26,7 +26,7 @@ class EssayMarker(nn.Module):
         return {"newer": self.newer(pooled), "older": self.older(pooled), "language": self.language(pooled)}
 
 
-def load_encoder(size: str):
+def load_encoder(size: str) -> tuple[nn.Module, PreTrainedTokenizerBase]:
     """The pretrained Ettin encoder and its tokenizer ("68m", "32m" or "17m"), from the downloaded folder only."""
     folder = VAR / "models" / f"ettin-{size}"
     encoder = AutoModel.from_pretrained(folder, local_files_only=True, weights_only=True, dtype=torch.float32)

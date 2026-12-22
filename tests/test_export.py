@@ -6,6 +6,7 @@ pytest.importorskip("transformers")
 onnx = pytest.importorskip("onnx")
 onnxruntime = pytest.importorskip("onnxruntime")
 
+from marker.config import ROOT  # noqa: E402
 from marker.export import export_onnx, to_8bit  # noqa: E402
 from marker.infer import OnnxMarker, raw_many  # noqa: E402
 from tests.tiny import essay, tiny_marker, tiny_tokenizer  # noqa: E402
@@ -37,6 +38,14 @@ def test_file_has_the_agreed_inputs_and_outputs(files):
     assert [value.name for value in graph.graph.input] == ["input_ids", "attention_mask"]
     assert [value.name for value in graph.graph.output] == ["probs", "language"]
     assert {o.domain: o.version for o in graph.opset_import}[""] == 18
+
+
+@pytest.mark.parametrize("name", ["full.onnx", "small.onnx"])
+def test_file_holds_no_local_path(files, name):
+    content = (files[1] / name).read_bytes().lower()  # visitors download this file
+    native = str(ROOT)
+    for spelling in (native, ROOT.as_posix(), native.replace("\\", "\\\\"), ".venv"):
+        assert spelling.lower().encode() not in content, spelling
 
 
 @pytest.mark.parametrize("length", LENGTHS)

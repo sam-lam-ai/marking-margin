@@ -10,8 +10,9 @@ WORDS = ("the", "car", "is", "good", "because", "people", "can", "read")
 
 def tiny_encoder() -> ModernBertModel:
     torch.manual_seed(0)
+    # Large starting weights, so that the layers really shape the output and the closeness tests can catch faults.
     return ModernBertModel(ModernBertConfig(hidden_size=32, intermediate_size=64, num_hidden_layers=2,
-                                            num_attention_heads=2))
+                                            num_attention_heads=2, initializer_range=0.5))
 
 
 def tiny_marker() -> EssayMarker:

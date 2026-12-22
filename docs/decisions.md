@@ -20,9 +20,19 @@ Reason: it worked on ModernBERT at the first attempt, with `torch` 2.14.1, `tran
 package pair) was needed. Naming the length with `torch.export.Dim("length")` on both inputs also exported, but gave a
 warning about the repeated name.
 
-Evidence, on a tiny random ModernBERT (2 layers, 32 wide, full vocabulary), so these are not figures for the real
-model:
+Evidence, on a tiny random ModernBERT (2 layers, 32 wide, full vocabulary, `initializer_range` 0.5), so these are not
+figures for the real model:
 
 - Largest difference in mark probabilities between the full ONNX file and PyTorch, at lengths 1, 2, 256, 257, 513,
-  1,024 and 1,536 tokens: 0.000000015.
-- File size: 6,850,814 bytes in full precision, 1,943,458 bytes in 8-bit (28%).
+  1,024 and 1,536 tokens: 0.000000089.
+- File size: 6,556,374 bytes in full precision, 1,668,812 bytes in 8-bit (25%).
+
+Decision: after the export, remove the notes the exporter attaches to every node.
+Reason: they hold the paths of the source files on the computer that ran the export, `quantize_dynamic` keeps them, and
+visitors download the file.
+
+## 8-bit weights
+
+Decision: `quantize_dynamic` with signed 8-bit weights, per channel, on `MatMul` and `Gather`.
+ONNX Runtime ignores the signed and per-channel settings for `Gather`: the embedding table is stored as unsigned 8-bit
+with one scale for the whole table. The method stays, because the effect is small.
