@@ -26,7 +26,7 @@ def _share_cuts(averages: np.ndarray, human: np.ndarray) -> list[float]:
     for mark in MARKS[:-1]:
         count = int((human <= mark).sum())  # this many essays belong below the cut-off
         if count == 0:
-            cut = ordered[0]
+            cut = ordered[0] - (len(MARKS) - mark) * _APART
         elif count == len(ordered):
             cut = ordered[-1] + _APART
         else:
@@ -41,7 +41,7 @@ def _agreements(averages: np.ndarray, human: np.ndarray, others: list[float], tr
     mean = marks.mean(axis=1)
     covariance = ((marks - mean[:, None]) * (human - human.mean())).mean(axis=1)
     below = marks.var(axis=1) + human.var() + (mean - human.mean()) ** 2
-    return np.divide(2 * covariance, below, out=np.full(len(tries), -np.inf), where=below > 0)
+    return np.divide(2 * covariance, below, out=np.ones(len(tries)), where=below > 0)
 
 
 def _improve(averages: np.ndarray, human: np.ndarray, cuts: list[float]) -> list[float]:
@@ -71,14 +71,19 @@ def tune_cuts(averages, human) -> tuple[float, ...]:
 
     def agreement(cuts):
         value = qwk(human, _shown(averages, cuts))
-        return -np.inf if value is None else value
+        return 1.0 if value is None else value  # no spread on either side and the same mark: all agree
 
     return tuple(max(ends, key=agreement))
 
 
 def needed_level(p, shown: int, human: int) -> float:
     """The level a range must pass to reach the human mark: the total just before that mark joins."""
-    return next((total for total, mark in grow(p, shown) if mark == human), 0.0)
+    if human == shown:
+        return 0.0
+    for total, mark in grow(p, shown):
+        if mark == human:
+            return total
+    raise ValueError(f"{human!r} is not a mark from 1 to 6")
 
 
 def range_level(needed, weights, coverage: float = COVERAGE) -> float:

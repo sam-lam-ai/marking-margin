@@ -63,6 +63,16 @@ def test_model_output_in_single_precision_is_accepted():
     assert (type(result.mark), type(result.confidence), type(result.hand_over)) == (int, float, bool)
 
 
+def test_range_stops_at_the_ends():
+    assert mark_range((1.0, 0, 0, 0, 0, 0), 1, 1.5) == (1, 6)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+def test_output_that_is_not_a_number_is_refused(bad):
+    with pytest.raises(ValueError):
+        decide((bad, 0, 0, 0, 0, 0), SETTINGS)
+
+
 def test_language_scores_are_half_steps():
     stretch = ((0.0, 1.0),) * 5 + ((1.0, 2.0),)
     # Ties go up, in both languages. Python's round() would give 2.0 for the first.

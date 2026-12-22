@@ -93,6 +93,7 @@ function percentile(ordered, q) {
  */
 export function boot(fn, columns, { times = 2000, seed = 7 } = {}) {
   const random = generator(seed);
+  for (const column of columns) checkLengths(columns[0], column);
   const n = columns[0].length;
   const drawn = new Array(n);
   const values = [];

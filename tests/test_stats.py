@@ -73,6 +73,12 @@ def test_boot_leaves_out_resamples_without_a_figure():
     assert (low, high) == pytest.approx((1.0, 1.0))
 
 
+@pytest.mark.parametrize("second", [[1, 2], [1, 2, 3, 4]])
+def test_boot_refuses_columns_of_different_lengths(second):
+    with pytest.raises(ValueError):
+        boot(lambda a, b: 1.0, [1, 2, 3], second, times=5)
+
+
 def test_paired_boot():
     rng = np.random.default_rng(3)
     human = rng.integers(1, 7, 300)

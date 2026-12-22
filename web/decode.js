@@ -5,6 +5,7 @@
 export function averageMark(p) {
   let total = 0;
   for (let i = 0; i < p.length; i++) total += (i + 1) * p[i];
+  if (!Number.isFinite(total)) throw new Error("the model's output is not a number");
   return total;
 }
 
@@ -40,7 +41,7 @@ export function decide(p, settings, cut = false) {
   const mark = shownMark(p, settings.cuts);
   const [low, high] = markRange(p, mark, settings.level);
   const confidence = p[mark - 1];
-  return { mark, low, high, confidence, handOver: cut || confidence < settings.handover_line };
+  return { mark, low, high, confidence, handOver: Boolean(cut) || confidence < settings.handover_line };
 }
 
 /** Each score as a + b * raw, rounded to the nearest half step (ties go up) and kept within 1.0 to 5.0. */

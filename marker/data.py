@@ -311,8 +311,9 @@ def training_ratings() -> dict[str, list[tuple[float, ...]]]:
     """Both raters' six scores for the essays of ELLIPSE's training file.
 
     A rating below 1, the bottom of the scale, means that no score was given. An essay is left out unless both raters
-    scored all six skills. The raters' file also covers the test essays. Their rows are dropped as soon as they are
-    read, and no text is read.
+    scored all six skills. 14 essays are left out because the raters' file has no row for them: their ids consist of
+    digits only, which spreadsheet programs rewrite as numbers, the likely cause. The file also covers the test essays.
+    Their rows are dropped as soon as they are read, and no text is read.
     """
     training = set(_ellipse().id)
     raters = [[f"{skill.capitalize()}_{rater}" for skill in SKILLS] for rater in (1, 2)]

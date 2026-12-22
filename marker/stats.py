@@ -76,6 +76,8 @@ def boot(fn, *columns, times: int = 2000, seed: int = SEED) -> tuple[float, floa
     Resamples that give no figure are left out. (None, None) if that is all of them.
     """
     columns = [np.asarray(column) for column in columns]
+    for column in columns[1:]:
+        _lists(columns[0], column)
     rng = np.random.default_rng(seed)
     values = []
     for _ in range(times):

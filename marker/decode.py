@@ -34,6 +34,8 @@ def average_mark(p) -> float:
     total = 0.0
     for mark, probability in zip(MARKS, p, strict=True):
         total += mark * float(probability)
+    if not math.isfinite(total):
+        raise ValueError("the model's output is not a number")
     return total
 
 

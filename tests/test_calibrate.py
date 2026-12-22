@@ -84,6 +84,36 @@ def test_tuned_cuts_find_a_perfect_split():
     assert list(shown(averages, tune_cuts(averages, human))) == human
 
 
+def test_range_level_by_hand():
+    # Not sorted, unequal weights. In order: 0.1 (weight 4), 0.2 (3), 0.3 (2), 0.5 (1).
+    needed, weights = [0.5, 0.2, 0.1, 0.3], [1, 3, 4, 2]
+    assert range_level(needed, weights, coverage=0.5) == np.nextafter(0.2, 1)  # goal 0.5 * 5/4 = 0.625
+    assert range_level(needed, weights, coverage=0.6) == np.nextafter(0.3, 1)  # goal 0.75; without the 5/4 it would be 0.2
+    assert range_level(needed, weights, coverage=0.9) == np.nextafter(0.5, 1)  # goal over 1, so every range
+
+
+def test_handover_line_by_hand():
+    # In order: 0.1 (weight 1), 0.2 (1), 0.3 (2), 0.4 (6).
+    assert handover_line([0.4, 0.1, 0.3, 0.2], [6, 1, 2, 1], share=0.3) == 0.4
+
+
+@pytest.mark.parametrize("human", ["3", 0, 7])
+def test_needed_level_refuses_what_is_not_a_mark(human):
+    with pytest.raises(ValueError):
+        needed_level((0.02, 0.10, 0.50, 0.30, 0.07, 0.01), 3, human)
+
+
+def test_tuned_cuts_when_the_lowest_marks_never_occur():
+    averages, human = [4.5, 3.5, 4.5, 4.5, 3.7, 2.9], [6, 4, 6, 6, 4, 4]
+    assert list(shown(averages, tune_cuts(averages, human))) == human
+
+
+@pytest.mark.parametrize("mark", range(1, 7))
+def test_tuned_cuts_when_every_human_mark_is_the_same(mark):
+    averages = [2.0, 2.0, 2.5, 3.0, 3.5, 3.5]
+    assert list(shown(averages, tune_cuts(averages, [mark] * 6))) == [mark] * 6
+
+
 def test_tune_stretch():
     raw, human = np.array([2.0, 2.5, 3.0, 3.5]), np.array([1.0, 2.0, 3.5, 4.5])
     a, b = tune_stretch(raw, human)

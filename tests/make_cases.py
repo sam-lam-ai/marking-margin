@@ -93,7 +93,7 @@ def decode_cases() -> dict:
                              "bands": [band(score, bands) for score in scores]}}
 
     usual = (0.02, 0.10, 0.50, 0.30, 0.07, 0.01)
-    # Sixths, quarters and eighths are exact in binary, so these sit exactly on their borders.
+    # Halves, quarters and eighths are exact in binary, so these sit exactly on their borders.
     cases = [case(f"level {level}", usual, level=level) for level in (0.0, 0.5, 0.75, 0.88, 0.97, 1.0)]
     cases += [
         case("equal neighbours", (0, 0.25, 0.5, 0.25, 0, 0), level=0.7),

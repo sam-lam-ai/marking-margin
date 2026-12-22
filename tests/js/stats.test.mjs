@@ -41,6 +41,17 @@ test("the same seed gives the same interval", () => {
   assert.notDeepEqual(boot(qwk, [a, b], { times: 200, seed: 8 }), once);
 });
 
+test("the ends are the 2.5% and 97.5% points", () => {
+  let next = 500; // 500 down to -500
+  assert.deepEqual(boot(() => next--, [[0]], { times: 1001 }), [-475, 475]);
+});
+
+test("columns of different lengths are refused", () => {
+  for (const second of [[1, 2], [1, 2, 3, 4]]) {
+    assert.throws(() => boot(() => 1, [[1, 2, 3], second], { times: 5 }), /length/);
+  }
+});
+
 test("no spread gives null, never NaN", () => {
   assert.equal(qwk([3, 3, 3], [3, 3, 3]), null);
   assert.equal(qwk([], []), null);

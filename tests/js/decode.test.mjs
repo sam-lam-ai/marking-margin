@@ -25,6 +25,20 @@ test("same decisions as Python on the shared cases", () => {
   }
 });
 
+test("a range stops at the ends", () => {
+  assert.deepEqual(markRange([1, 0, 0, 0, 0, 0], 1, 1.5), [1, 6]);
+});
+
+test("output that is not a number is refused", () => {
+  for (const bad of [NaN, Infinity]) {
+    assert.throws(() => decide([bad, 0, 0, 0, 0, 0], shared.cases[0].settings), /not a number/);
+  }
+});
+
+test("a cut given as 1 still gives true", () => {
+  assert.equal(decide([0, 0, 1, 0, 0, 0], shared.cases[0].settings, 1).handOver, true);
+});
+
 test("a model's typed array is accepted, and an essay is not cut unless said", () => {
   const settings = shared.cases[0].settings;
   const p = new Float32Array([0, 0, 1, 0, 0, 0]);
