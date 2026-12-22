@@ -8,9 +8,13 @@ const TYPES = {
   ".json": "application/json", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml",
 };
 
-/** Serve a folder on this computer. breakAfterBytes cuts every longer file off there, like a lost connection. */
+/**
+ * Serve a folder on this computer. breakAfterBytes cuts every longer file off there, like a lost connection; set the
+ * returned server's breakAfterBytes to undefined to mend it.
+ */
 export async function serve(dir, { breakAfterBytes } = {}) {
   const root = resolve(dir);
+  const settings = { breakAfterBytes };
   const server = createServer((request, response) => {
     let path, size;
     try {
@@ -27,8 +31,8 @@ export async function serve(dir, { breakAfterBytes } = {}) {
       "Content-Type": TYPES[extname(path)] ?? "application/octet-stream",
       "Content-Length": size,
     });
-    if (breakAfterBytes !== undefined && size > breakAfterBytes) {
-      createReadStream(path, { end: breakAfterBytes - 1 })
+    if (size > settings.breakAfterBytes) {  // never true when it is undefined
+      createReadStream(path, { end: settings.breakAfterBytes - 1 })
         .on("end", () => response.socket.end())  // the promised length is never reached
         .pipe(response, { end: false });
     } else {
@@ -36,11 +40,11 @@ export async function serve(dir, { breakAfterBytes } = {}) {
     }
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return {
+  return Object.assign(settings, {
     url: `http://127.0.0.1:${server.address().port}/`,
     close() {
       server.closeAllConnections();
       return new Promise((done) => server.close(done));
     },
-  };
+  });
 }

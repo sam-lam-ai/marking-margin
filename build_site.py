@@ -5,6 +5,7 @@ from pathlib import Path
 
 from marker.config import ROOT
 
+SITE = ROOT / "site"
 WEB = ROOT / "web"
 NODE = ROOT / "node_modules"
 # Libraries come from node_modules (pinned by package-lock.json), so no large file sits in git.
@@ -18,6 +19,9 @@ TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")
 
 
 def build(out_dir: Path, model_path: Path, tokenizer_dir: Path) -> None:
+    # Nothing from an earlier build may stay in the published folder. Only site/ is ever emptied.
+    if out_dir.resolve() == SITE.resolve() and out_dir.exists():
+        shutil.rmtree(out_dir)
     for folder in (out_dir / "vendor", out_dir / "tokenizer"):
         folder.mkdir(parents=True, exist_ok=True)
     shutil.copytree(WEB, out_dir, dirs_exist_ok=True)
@@ -33,4 +37,4 @@ if __name__ == "__main__":
     parser.add_argument("--model", type=Path, required=True, help="the .onnx file")
     parser.add_argument("--tokenizer", type=Path, required=True, help="the folder that holds tokenizer.json")
     args = parser.parse_args()
-    build(ROOT / "site", args.model, args.tokenizer)
+    build(SITE, args.model, args.tokenizer)

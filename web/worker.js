@@ -5,21 +5,25 @@ import { Tokenizer } from "./vendor/tokenizers.min.mjs";
 let session, tokenizer, maxTokens;
 
 /** Fetch a file that must be there. */
-async function get(url) {
-  const response = await fetch(url);
+async function get(url, signal) {
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`${response.status} for ${url}`);
   return response;
 }
 
 /** The model's bytes, with a progress message for every part. A broken download throws, so no half file is used. */
-async function download(url) {
-  const response = await get(url);
-  const total = Number(response.headers.get("content-length"));
+async function download(url, signal) {
+  const response = await get(url, signal);
+  // GitHub Pages compresses the model, and content-length is then the compressed size. 0 means: size not known.
+  const total = response.headers.has("content-encoding") ? 0 : Number(response.headers.get("content-length"));
   const parts = [];
   let loaded = 0;
-  for await (const part of response.body) {
-    parts.push(part);
-    loaded += part.length;
+  const reader = response.body.getReader();  // not "for await": Safari has that only since version 27
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    loaded += value.length;
     postMessage({ type: "progress", loaded, total });
   }
   return new Uint8Array(await new Blob(parts).arrayBuffer());
@@ -31,11 +35,17 @@ async function load(message) {
   ort.env.wasm.numThreads = message.threads;
   maxTokens = message.maxTokens;
   const folder = message.tokenizer.replace(/\/?$/, "/");
+  // If one file fails, stop the others: a retry must not load the model while the old download still runs.
+  const stop = new AbortController();
+  const json = async (url) => (await get(url, stop.signal)).json();
   const [bytes, words, settings] = await Promise.all([
-    download(message.model),
-    get(folder + "tokenizer.json").then((response) => response.json()),
-    get(folder + "tokenizer_config.json").then((response) => response.json()),
-  ]);
+    download(message.model, stop.signal),
+    json(folder + "tokenizer.json"),
+    json(folder + "tokenizer_config.json"),
+  ]).catch((error) => {
+    stop.abort();
+    throw error;
+  });
   tokenizer = new Tokenizer(words, settings);
   session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
   postMessage({ type: "ready", ms: performance.now() - start });

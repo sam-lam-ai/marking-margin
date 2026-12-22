@@ -1,5 +1,6 @@
 // How long one essay takes in Chrome on this computer, for each model size. Saved in eval/results/browser_speed.json.
 //   node tests/browser/speed.mjs --threads 1 [--size 68m] [--headed] [--full]
+// The official figure is a --headed run with the window uncovered from start to end, on mains power.
 // Needs the files var/export/speed-<size>.int8.onnx (--full: speed-<size>.onnx) and the downloaded tokenizers.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -50,14 +51,20 @@ async function measure(size) {
     for (let id = 0; id < WARM_UP + TIMED; id++) {
       marks.push(await page.evaluate(`ask(${JSON.stringify({ type: "mark", id, text: essay })})`));
     }
+    if (args.headed && await page.evaluate("wasHidden")) {
+      throw new Error("The window was hidden during the run, which slows Chrome down. Run again and leave it uncovered.");
+    }
+    const mains = await page.evaluate("navigator.getBattery().then((battery) => battery.charging)");
     const seconds = marks.slice(WARM_UP).map((mark) => mark.ms / 1000).sort((a, b) => a - b);
     const chrome = await page.evaluate(
       "navigator.userAgentData.getHighEntropyValues(['fullVersionList']).then((data) => " +
       "data.fullVersionList.find((entry) => entry.brand === 'Google Chrome')?.version)");
 
     // Everything the browser asked for, the worker's requests included, at its size on disk (no compression).
-    const files = [...new Set(page.requests())]
-      .filter((url) => url.startsWith(server.url))
+    const fetched = [...new Set(page.requests())].filter((url) => /^(https?|wss?):/.test(url));
+    const outside = fetched.filter((url) => !url.startsWith(server.url));
+    if (outside.length) throw new Error(`The page asked for something from elsewhere: ${outside.join(", ")}`);
+    const files = fetched
       .map((url) => url.slice(server.url.length))
       .filter((file) => existsSync(join(folder, file)));
     for (const needed of [name, "tokenizer/tokenizer.json", "vendor/ort-wasm-simd-threaded.wasm"]) {
@@ -66,7 +73,7 @@ async function measure(size) {
     const bytes = files.reduce((total, file) => total + statSync(join(folder, file)).size, 0);
 
     return {
-      size, threads, headed: args.headed,
+      size, threads, headed: args.headed, mains,
       median_s: Number(((seconds[TIMED / 2 - 1] + seconds[TIMED / 2]) / 2).toFixed(3)),
       slowest_s: Number(seconds.at(-1).toFixed(3)),
       runs: seconds.length,

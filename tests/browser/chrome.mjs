@@ -60,6 +60,8 @@ async function connect(address, onEvent) {
   };
   socket.onclose = () => waiting.forEach(({ reject }) => reject(new Error("Chrome closed the connection")));
   return (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    // A socket that is closing drops what it is sent without a word, and no answer would ever come.
+    if (socket.readyState !== WebSocket.OPEN) return reject(new Error("Chrome closed the connection"));
     const id = ++lastId;
     waiting.set(id, { resolve, reject });
     socket.send(JSON.stringify({ id, method, params, sessionId }));
@@ -71,7 +73,8 @@ export async function openPage(url, { headed = false } = {}) {
   const { chrome, profile, address } = launch(headed);
   const kill = () => chrome.kill();
   process.on("exit", kill);
-  const exited = new Promise((resolve) => chrome.on("exit", resolve));
+  // "error" instead of "exit" is what comes when Chrome could not be started at all.
+  const exited = new Promise((resolve) => chrome.on("exit", resolve).on("error", resolve));
   const requested = [];
   let send;
 
@@ -117,15 +120,22 @@ export async function openPage(url, { headed = false } = {}) {
     };
 
     return {
+      profile,
       evaluate,
       /** Ask until the value is truthy, then give it back. */
       async waitFor(js, ms) {
         const end = Date.now() + ms;
         for (;;) {
           // While the page is still loading, an expression can fail; only running out of time counts.
-          const value = await evaluate(js).catch(() => undefined);
+          // An answer may never come, so each question also has only the time that is left.
+          let timer;
+          const value = await Promise.race([
+            evaluate(js).catch(() => undefined),
+            new Promise((resolve) => { timer = setTimeout(resolve, Math.max(0, end - Date.now())); }),
+          ]);
+          clearTimeout(timer);
           if (value) return value;
-          if (Date.now() > end) throw new Error(`Timed out after ${ms} ms waiting for: ${js}`);
+          if (Date.now() >= end) throw new Error(`Timed out after ${ms} ms waiting for: ${js}`);
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
       },

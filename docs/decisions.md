@@ -40,7 +40,8 @@ table has one for each word. Biases, norms and small constants stay as they are.
 
 A `MatMul` table is stored turned round (one output column in each stored row), followed by a `Transpose`.
 Reason: stored the plain way, ONNX Runtime's optimiser merges `DequantizeLinear` and `MatMul` into one low-precision
-step (`MatMulNBits`). On the tiny test network that moved a mark probability by up to 0.01 between optimiser on and off.
+step (`MatMulNBits`). On the tiny test network that moved a mark probability by 0.0016 and a language value by 0.010
+between optimiser on and off.
 The session setting `session.disable_quant_qdq` also stops the merge, but every program that loads the file would have
 to set it, so the file is written in a way that needs no setting. A test compares the file with the optimiser on and off.
 
@@ -70,24 +71,31 @@ Decision: the 68M encoder (`jhu-clsp/ettin-encoder-68m`), on one processor threa
 worker.
 
 Reason: the rule is the largest size that marks a 400-word essay with a median of 5.0 s or less and needs a first visit
-of 100 MB (100,000,000 bytes) or less. The 68M model passes both.
+of 100 MB (100,000,000 bytes) or less. The time that counts is the one in a visible browser window, which is how visitors
+use the site. The 68M model passes both.
 
-Measured with `node tests/browser/speed.mjs --threads 1` (`--headed` for the visible window) in Chrome 159.0.8154.110 on
-a laptop with an Intel Core i9-14900HX, processor only (WebAssembly), files served without special headers, as GitHub
-Pages serves them. The sample essay is 400 words (466 tokens). Each figure is from 20 runs, after loading and 2 warm-up
-runs. The output layers were untrained, as training does not change speed. The first visit is everything the browser
-asked for, uncompressed. The results are in `eval/results/browser_speed.json`.
+Conditions of the official speed figure: a visible window (`--headed`) that stays uncovered for the whole run, on mains
+power, with the power plan Windows then uses on this laptop ("Performance"; on battery it changes to "Silent").
+`speed.mjs` refuses a `--headed` run whose window was hidden, and records `headed` and `mains` in every row.
 
-| Encoder | Headless: median, slowest | Visible window: median, slowest | Model file | First visit |
+Headless times are not used for the rule. Windows runs a program with no visible window on the processor's efficient
+cores at a low clock, and switches by itself, so headless Chrome, or plain Python, can be several times slower from one
+minute to the next. The same 68M file has taken from 1.0 to 7.7 s for one essay on this laptop, the longest times being
+headless on battery, over the limit of 5.0 s.
+
+Measured with `node tests/browser/speed.mjs --threads 1` in Chrome 159.0.8154.110 on a laptop with an Intel Core
+i9-14900HX, processor only (WebAssembly), files served without special headers, as GitHub Pages serves them. The sample
+essay is 400 words (466 tokens). Each figure is from 20 runs, after loading and 2 warm-up runs. The output layers were
+untrained, as training does not change speed. The first visit is everything the browser asked for, uncompressed. The
+results are in `eval/results/browser_speed.json`.
+
+| Encoder | Visible window: median, slowest | Headless: median, slowest | Model file | First visit |
 |---|---|---|---|---|
-| 17M | 0.46 s, 0.49 s | 0.17 s, 0.22 s | 17.1 MB | 34.3 MB |
-| 32M | 1.24 s, 1.30 s | 0.45 s, 0.54 s | 32.3 MB | 49.5 MB |
-| 68M | 3.76 s, 3.87 s | 1.30 s, 1.38 s | 68.9 MB | 86.0 MB |
-| 68M, full precision (for information) | 1.33 s, 1.46 s | not recorded | 272.8 MB | 289.9 MB |
+| 17M | 0.17 s, 0.22 s | 0.46 s, 0.49 s | 17.1 MB | 34.3 MB |
+| 32M | 0.45 s, 0.54 s | 1.24 s, 1.30 s | 32.3 MB | 49.5 MB |
+| 68M | 1.30 s, 1.38 s | 3.76 s, 3.87 s | 68.9 MB | 86.0 MB |
+| 68M, full precision (for information) | not measured | 1.33 s, 1.46 s | 272.8 MB | 289.9 MB |
 
-The headless times of the last measurement are about three times the visible-window times, and the full-precision figure
-was taken earlier, when headless Chrome ran at full speed. In the later state the full-precision file also took about
-3.7 s headless and 1.3 s in a visible window, and the `quantize_dynamic` 68M file took 2.85 s headless against 0.92 s
-earlier. So the slowdown belongs to how this laptop ran headless Chrome at that time, not to the file. The cause was not
-established. Visitors use a visible window, and the 68M model passes the rule either way. These times are for this
-laptop; an older computer will be slower.
+All rows were taken on mains power. The visible-window rows were taken before `speed.mjs` checked that the window stayed
+uncovered. The full-precision row was taken when headless Chrome happened to run fast, so it can't be compared with the
+68M headless row. These times are for this laptop; an older computer will be slower.

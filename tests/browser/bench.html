@@ -3,6 +3,10 @@
 <title>Speed test</title>
 <script>
   // speed.mjs calls ask() from outside: one message to the worker, one answer back.
+  // A window that was minimised or covered gets a slower processor core; speed.mjs refuses such a run.
+  let wasHidden = document.hidden;
+  document.addEventListener("visibilitychange", () => { wasHidden = true; });
+
   const worker = new Worker("worker.js", { type: "module" });
   function ask(message) {
     return new Promise((resolve, reject) => {
