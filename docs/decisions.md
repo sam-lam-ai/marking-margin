@@ -320,3 +320,26 @@ Decision: before marking, the essays with the most words and with the most chara
 with the longer prompt.
 Reason: a prompt over the limit is refused with an error, and this shows that before a long run. The longer of the two
 prompts had 5,320 of the 8,192 tokens.
+
+## The recipe
+
+Six runs on the fit essays, one change at a time. Each figure is cross-fitted: the cut-offs, and the stretch of the
+language scores, are set on one half of dev and scored on the other half, both ways round.
+
+| Run | Change from the first recipe | dev qwk | Mean qwk of the six language scores |
+|---|---|---|---|
+| r01 | none: two outputs, 4 epochs, learning rate 3e-5, squared error of the average mark with weight 0.5 | 0.801 | 0.680 |
+| r02 | older essays first, newer ones last | 0.803 | 0.680 |
+| r03 | learning rate 2e-5 | 0.793 | 0.678 |
+| r04 | learning rate 5e-5 | 0.780 | 0.680 |
+| r05 | 6 epochs | 0.776 | 0.669 |
+| r06 | no squared error | 0.802 | 0.689 |
+
+Decision: the recipe is the first one without the squared error, and the website's model is run r06.
+Reason: before the first run it was fixed that dev scores less than 0.005 apart count as equal and that the simpler
+recipe then wins. r01, r02 and r06 are within 0.002. r06 has one term less in its loss than r01, and one learning-rate line
+for the whole run where r02 has two. Differences that small are chance: when the 1,000 dev essays are drawn again and again,
+the difference between two runs moves by about 0.008 (one standard deviation). Only r04 and r05 are clearly worse than r06.
+
+Decision: two more runs were allowed at this stage and weren't used.
+Reason: the six runs point to no further change, and every choice made on dev makes the dev score flatter the model more.
