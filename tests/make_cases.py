@@ -159,6 +159,11 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
     every_symbol = "{}[]<>=_;" * 2  # beside 950 letters from A to Z and 50 others, so that all letters are counted
     others = padded(950) + " " + "我" * 50 + " "
 
+    def odd(pairs, words, pair="the of"):  # "the zqaa the zqab ..." has no odd pair; each `pair` put in adds one
+        groups = [pair] * pairs + [f"the {rare[n]}" for n in range((words - 2 * pairs) // 2)]
+        spaced = [part for n, group in enumerate(groups) for part in (group, rare[99 - n])]
+        return " ".join(" ".join(spaced).split()[:words])
+
     nine_tenths = " ".join((common * 2)[:300])
     nine_tenths += "a" * (-sum(c.isalpha() for c in nine_tenths) % 9)
     nine_tenths += " " + "我" * (sum(c.isalpha() for c in nine_tenths) // 9)
@@ -174,6 +179,13 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
         ("two symbols in a row count twice", padded(1000) + " == __" * 4 + " ==", "not_english"),
         ("a longer row counts once", padded(1000) + " ___ _____ === =====" * 4 + " ___", None),
         ("letters exactly on the limit", nine_tenths, None),
+        ("one odd pair", odd(1, 60), None),
+        ("two odd pairs in few words", odd(2, 60), "not_english"),
+        ("another odd pair", odd(2, 60, "they is"), "not_english"),
+        ("odd pairs just over the limit", odd(2, 66), "not_english"),
+        ("odd pairs just under the limit", odd(2, 67), None),
+        ("odd pairs exactly on the limit", odd(3, 100), None),
+        ("the same word twice is a slip", odd(3, 60, "the the"), None),
         ("runs exactly on the limit", cycle(104), None),
         ("runs just under the limit", cycle(105), "repeated"),
         ("two copies with different apostrophes", straight + "\n\n" + straight.replace("'", "’"), "repeated"),

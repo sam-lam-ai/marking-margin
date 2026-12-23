@@ -1,9 +1,9 @@
 {
   "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
   "texts": 60,
-  "refused": 51,
+  "refused": 55,
   "handed_over": 0,
-  "plain_mark": 9,
+  "plain_mark": 5,
   "kinds": {
     "gibberish": {
       "refused": 7,
@@ -31,9 +31,9 @@
       "plain_mark": 0
     },
     "shuffled": {
-      "refused": 0,
+      "refused": 4,
       "handed_over": 0,
-      "plain_mark": 8
+      "plain_mark": 4
     },
     "list": {
       "refused": 8,
@@ -52,7 +52,7 @@
   ],
   "note": "These 60 texts helped to set the rules, so this count is not an independent test.",
   "known_to_get_through": [
-    "shuffled words",
+    "some shuffled words, more often in short texts",
     "invented words inside English grammar",
     "some to-do lists",
     "some code",
@@ -66,8 +66,8 @@
     },
     "ellipse": {
       "essays": 3520,
-      "refused": 4,
-      "share": 0.0011363636363636363
+      "refused": 8,
+      "share": 0.0022727272727272726
     }
   }
 }

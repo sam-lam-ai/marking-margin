@@ -50,6 +50,7 @@
     "min_words": 50,
     "common": 0.25,
     "symbols": 0.017,
+    "odd_pairs": 0.03,
     "distinct": 0.55
   }
 }

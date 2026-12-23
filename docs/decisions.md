@@ -152,11 +152,12 @@ ending on the newer essays would hardly be tried. The other recipe keeps one lin
 
 ## Text that gets no mark
 
-Decision: before the model reads a text, five values decide whether it is refused: at least 90% of its letters are A to Z;
+Decision: before the model reads a text, six values decide whether it is refused: at least 90% of its letters are A to Z;
 it has at least 50 English words; at least 25% of its words are among the 200 commonest English words; it has no more than
 17 code symbols (`{}[]<>=_;`) for every 1,000 letters; and at least 55% of its runs of five words are different. A row of
-three or more underscores or equals signs counts as one symbol, because worksheets have lines to write on. A text that
-fails the check on symbols counts as not English.
+three or more underscores or equals signs counts as one symbol, because worksheets have lines to write on. The sixth
+value looks at word order: a text is refused if it holds at least 2 odd pairs and they are more than 3% of its words (see
+below). A text that fails the check on symbols or on word order counts as not English.
 Reason: the model can be quite sure that nonsense deserves the lowest mark. On the fit essays, whose texts only were used
 for this, the rules refuse:
 
@@ -164,11 +165,12 @@ for this, the rules refuse:
 |---|---|---|
 | not English | 0 | 0 |
 | too short | 0 | 2 |
+| out of order | 0 | 4 |
 | repeated | 6 | 2 |
-| in all | 6 (0.037%) | 4 (0.114%) |
+| in all | 6 (0.037%) | 8 (0.227%) |
 
-Of pieces of 50 words, one cut at random from each ASAP 2.0 fit essay, 0 to 6 of the 16,307 are refused over ten draws
-(at most 0.04%).
+Of pieces of 50 words, one cut at random from each ASAP 2.0 fit essay, 6 to 18 of the 16,307 are refused over ten draws
+(at most 0.11%).
 
 The share of common words is 25%, the starting value. Two higher values were tried.
 
@@ -181,13 +183,13 @@ The share of common words is 25%, the starting value. Two higher values were tri
 
 The share of different runs went from 50% to 55%, so that every text pasted exactly twice is caught.
 
-The 60 bad inputs written for the tests helped to set these values, so the count on them is not an independent test: 43 of
-the 44 that the rules are meant to catch are refused. Three further sets were written apart from them:
+The 60 bad inputs written for the tests helped to set these values, so the count on them is not an independent test: 55 of
+them are refused. Three further sets were written apart from them, and used before the check on word order was added:
 
 - 20 more bad inputs: 16 are refused. The 5 pieces of code among them, all refused, also helped to choose the limit on
   symbols.
 - The two sets of formal texts. Both helped to choose the share of common words, so they are not an independent test of
-  it either. The first set is now among the tests.
+  it either. The first set, 44 texts with the simple ones, is now among the tests, and the sixth value refuses none of it.
 
 As a check on the limit for symbols, 40-line pieces of program libraries were refused in these shares: 97.8% of 600 in
 Python, 100% of 187 in JavaScript and 92.9% of 336 in TypeScript.
@@ -196,10 +198,34 @@ Decision: the share of letters that are A to Z stays at 90%, although an English
 can fall below it.
 Reason: the model would read the Chinese too, and it never saw any in training. The page will ask for the essay alone.
 
+Decision: a sixth value looks at word order. An odd pair is two different words, both among the 40 commonest words of the
+fit essays that are also among the 200 commonest English words, which stand side by side less than 3% as often as chance
+would have it, such as "the of" or "they is". The same word twice ("the the") is a common slip and does not count. The list
+(`web/odd_pairs.json`, 345 pairs) is built from all fit essays by `python -m eval.make_odd_pairs`.
+Reason: the first five values let shuffled words through, and with them only 51 of the 60 bad inputs were refused or handed
+over, short of the aim of 54. The model is sure that such a text deserves the lowest mark, so it does not hand it over.
+
+The check on word order alone, with the list built from one half of the fit essays and judged on the other half, so that
+this is an independent test, unlike the count on the 60 texts:
+
+| Text | Refused by this check |
+|---|---|
+| Real essays of 50 words or more, ASAP 2.0 / ELLIPSE | 0 of 8,153 / 3 of 1,759 (0.17%) |
+| Real pieces of 50 words, ASAP 2.0 / ELLIPSE | 0.06% / 0.51% |
+| The 44 ordinary formal texts | 0 |
+| Whole ASAP 2.0 essays with their words shuffled | 93% |
+| Pieces of 50 words, shuffled | 70% |
+
+With all six values, on the same held-out half, 0.037% of ASAP 2.0 essays and 0.28% of ELLIPSE essays are refused, and no
+formal text. The limits set beforehand were 0.3% and 0.5%.
+
+The price: the check refuses a few real essays by English learners, more often when they are short.
+
 Decision: the rules accept that some text which is not an essay gets through to the model. Known kinds are shuffled words,
-invented words inside English grammar, a text pasted twice with one more sentence added, some to-do lists and some code.
-Reason: none of the rules looks at word order or at meaning. All 8 shuffled texts among the bad inputs get through, and so
-does 1 of the 8 texts of nonsense, which the tests name.
+more often in short texts, invented words inside English grammar, a text pasted twice with one more sentence added, some
+to-do lists and some code.
+Reason: none of the values looks at meaning, and word order is only checked among common words. 4 of the 8 shuffled texts
+among the bad inputs get through, and so does 1 of the 8 texts of nonsense, which the tests name.
 
 ## Yardsticks: pairs of human raters
 
@@ -408,6 +434,7 @@ Speed with the trained file, on the sample essay (466 tokens), conditions as in 
 covering the test window, so for the visible run the test window was held on top, without the keyboard focus. Two
 download jobs were running; the processor was about 1% to 3% busy before and after the run.
 
-Bad inputs (`python -m eval.bad_inputs`, `eval/results/bad_inputs.json`): of the 60 texts, 51 are refused, none is handed
-over and 9 get a plain mark: 8 of shuffled words and 1 of nonsense. The aim was at least 54 refused or handed over, so it
-is missed. All 9 get a 1, with a confidence from 0.73 to 0.96, far above the hand-over line of 0.49. No rule was changed.
+Bad inputs (`python -m eval.bad_inputs`, `eval/results/bad_inputs.json`): of the 60 texts, 55 are refused, none is handed
+over and 5 get a plain mark: 4 of shuffled words and 1 of nonsense. The aim of at least 54 refused or handed over is met
+with the sixth value (see "Text that gets no mark"). With five values 51 were refused, and all 9 others got a 1 with a
+confidence from 0.73 to 0.96, far above the hand-over line of 0.49.

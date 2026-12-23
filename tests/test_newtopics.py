@@ -241,7 +241,7 @@ def test_settings_file_has_every_key(trained, capsys):
     live = read(newtopics.SETTINGS)
     assert set(live) == {"model", "max_tokens", "cuts", "level", "handover_line", "stretch", "bands", "rules"}
     assert live["model"] == {"file": "", "bytes": 0, "sha256": ""}
-    assert live["rules"] == RULES and set(RULES) == {"letters", "min_words", "common", "symbols", "distinct"}
+    assert live["rules"] == RULES and set(RULES) == {"letters", "min_words", "common", "symbols", "odd_pairs", "distinct"}
     assert len(live["cuts"]) == 5 and len(live["stretch"]) == 6 and live["bands"] == [2.25, 3.25, 3.75]
 
     made = read(newtopics.TOPIC_SETTINGS)

@@ -12,7 +12,7 @@ from marker.textrules import refusal
 CASES = ROOT / "tests" / "fixtures" / "bad_inputs.json"
 NOTE = "These 60 texts helped to set the rules, so this count is not an independent test."
 # Found with texts written apart from the 60 (docs/decisions.md).
-KNOWN_TO_GET_THROUGH = ["shuffled words", "invented words inside English grammar", "some to-do lists", "some code",
+KNOWN_TO_GET_THROUGH = ["some shuffled words, more often in short texts", "invented words inside English grammar", "some to-do lists", "some code",
                         "a text pasted twice plus one sentence"]
 
 
