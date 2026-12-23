@@ -1,0 +1,35 @@
+{
+  "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
+  "dev_essays": {
+    "texts": 50,
+    "differing": 0,
+    "differences": {
+      "mark": 0,
+      "low": 0,
+      "high": 0,
+      "handOver": 0,
+      "bands": 0,
+      "tokens": 0,
+      "cut": 0
+    },
+    "largest_probability_difference": 0.0000015795230865478516,
+    "largest_language_difference": 0.00000667572021484375
+  },
+  "long_text": {
+    "tokens": 3279,
+    "cut": true,
+    "texts": 1,
+    "differing": 0,
+    "differences": {
+      "mark": 0,
+      "low": 0,
+      "high": 0,
+      "handOver": 0,
+      "bands": 0,
+      "tokens": 0,
+      "cut": 0
+    },
+    "largest_probability_difference": 8.940696716308594e-8,
+    "largest_language_difference": 0.0000011920928955078125
+  }
+}

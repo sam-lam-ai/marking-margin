@@ -58,6 +58,13 @@ test("gives up waiting when the page never answers", needsChrome, async () => {
   });
 });
 
+test("an evaluation that never answers fails with a clear message", needsChrome, async () => {
+  await withPage({ "index.html": "" }, async (page) => {
+    await assert.rejects(page.evaluate("new Promise(() => {})", 200), /No answer after 200 ms: new Promise/);
+    assert.equal(await page.evaluate("1"), 1); // the connection still works
+  });
+});
+
 test("fails, and doesn't hang, once Chrome is gone", needsChrome, async () => {
   await withPage({ "index.html": "" }, async (page) => {
     await page.close();

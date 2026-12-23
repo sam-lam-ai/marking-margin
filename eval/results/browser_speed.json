@@ -91,5 +91,35 @@
       "first_visit_bytes": 49453451,
       "chrome": "159.0.8154.110"
     }
+  ],
+  "trained": [
+    {
+      "size": "68m",
+      "threads": 1,
+      "headed": false,
+      "mains": true,
+      "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
+      "median_s": 1.275,
+      "slowest_s": 1.541,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 68897659,
+      "first_visit_bytes": 86019819,
+      "chrome": "159.0.8154.110"
+    },
+    {
+      "size": "68m",
+      "threads": 1,
+      "headed": true,
+      "mains": true,
+      "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
+      "median_s": 1.036,
+      "slowest_s": 1.055,
+      "runs": 20,
+      "tokens": 466,
+      "model_bytes": 68897659,
+      "first_visit_bytes": 86019819,
+      "chrome": "159.0.8154.110"
+    }
   ]
 }

@@ -1,8 +1,8 @@
 {
   "model": {
-    "file": "",
-    "bytes": 0,
-    "sha256": ""
+    "file": "marker-3711b673.onnx",
+    "bytes": 68897659,
+    "sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0"
   },
   "max_tokens": 1024,
   "cuts": [

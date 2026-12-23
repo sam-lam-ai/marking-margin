@@ -384,3 +384,30 @@ With these settings, 91.6% of the ranges in look 1 contain the human mark, and a
 of 90% is an average over topics: a single topic can be lower, and "A Cowboy Who Rode the Waves" is, with 78.4%. The
 hand-over line gives 30% of the essays back when every topic counts the same, and 24% of all essays, because the largest
 topic is an easy one. The shown mark equals the human mark for 57.0% of all essays and for 64.1% of those not handed over.
+
+## The trained file in the browser
+
+Decision: the website's file is run r06 exported with its weights stored in 8 bits (68,897,659 bytes). It is published as
+`marker-<first 8 characters of its hash>.onnx`, and `web/settings.json` holds its name, size and hash. `python -m
+marker.export` writes the file and the settings; it is run again whenever the settings are rewritten.
+Reason: a new model then has a new address, so a browser can't use an old file with new cut-offs.
+
+On the 1,000 dev essays, both files marked every essay with the site's cut-offs (`eval/results/eight_bit.json`). The
+figures are not cross-fitted, so only their difference means anything: full precision qwk 0.8170, 8-bit 0.8124, a
+difference of -0.0046, inside the limit of 0.01. 15 essays get another mark, and the largest difference in one
+probability is 0.036. The full-precision file differs from the training code by at most 0.0000035.
+
+Chrome against Python (`node tests/browser/parity.mjs`, `eval/results/parity.json`): on 50 dev essays, drawn with seed 7
+within topic and mark, no difference in the mark, the range, the hand-over decision, the six bands or the number of
+tokens. The largest difference in a probability is 0.0000016. A text of 3,279 tokens, which is cut, agrees too. With one
+cut-off raised by 0.1 for Chrome only, 3 marks and 2 hand-over decisions differed and the check failed. The token ids of
+20 odd texts and 200 fit essays are identical (`tests/js/tokens.test.mjs`), and one changed id is noticed.
+
+Speed with the trained file, on the sample essay (466 tokens), conditions as in "Model size": a visible window 1.04 s
+(slowest 1.06 s), headless 1.28 s (slowest 1.54 s). The first visit is 86,019,819 bytes. Another full-screen window kept
+covering the test window, so for the visible run the test window was held on top, without the keyboard focus. Two
+download jobs were running; the processor was about 1% to 3% busy before and after the run.
+
+Bad inputs (`python -m eval.bad_inputs`, `eval/results/bad_inputs.json`): of the 60 texts, 51 are refused, none is handed
+over and 9 get a plain mark: 8 of shuffled words and 1 of nonsense. The aim was at least 54 refused or handed over, so it
+is missed. All 9 get a 1, with a confidence from 0.73 to 0.96, far above the hand-over line of 0.49. No rule was changed.

@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 import build_site
 
 
@@ -25,3 +28,13 @@ def test_no_other_folder_is_emptied(tmp_path, monkeypatch):
     fake_build(tmp_path, monkeypatch, tmp_path / "elsewhere")
     assert (tmp_path / "elsewhere" / "old.onnx").exists()
     assert (tmp_path / "elsewhere" / "new.onnx").exists()
+
+
+def test_the_model_in_the_settings_goes_under_its_published_name(tmp_path, monkeypatch):
+    web = tmp_path / "web"
+    web.mkdir()
+    published = {"file": "marker-2d711642.onnx", "sha256": hashlib.sha256(b"x").hexdigest()}  # fake_build writes "x"
+    (web / "settings.json").write_text(json.dumps({"model": published}), encoding="utf-8")
+    fake_build(tmp_path, monkeypatch, tmp_path / "site")
+    assert (tmp_path / "site" / "marker-2d711642.onnx").is_file()
+    assert not (tmp_path / "site" / "new.onnx").exists()

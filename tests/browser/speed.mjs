@@ -1,5 +1,6 @@
 // How long one essay takes in Chrome on this computer, for each model size. Saved in eval/results/browser_speed.json.
 //   node tests/browser/speed.mjs --threads 1 [--size 68m] [--headed] [--full]
+//   node tests/browser/speed.mjs --trained [--headed]     the site's own file, var/export/marker.int8.onnx
 // The official figure is a --headed run with the window uncovered from start to end, on mains power.
 // Needs the files var/export/speed-<size>.int8.onnx (--full: speed-<size>.onnx) and the downloaded tokenizers.
 import { execFileSync } from "node:child_process";
@@ -20,13 +21,17 @@ const { values: args } = parseArgs({ options: {
   size: { type: "string" },
   headed: { type: "boolean", default: false },
   full: { type: "boolean", default: false },  // the full-precision file, for information only
+  trained: { type: "boolean", default: false },  // the site's file, saved under "trained"
 } });
 const threads = Number(args.threads);
+const published = args.trained
+  ? JSON.parse(readFileSync(join(ROOT, "web", "settings.json"), "utf8")).model
+  : null;
 const essay = readFileSync(join(ROOT, "tests", "fixtures", "essay_400.txt"), "utf8");
 
 /** A folder like the published site, with the test page added. */
 function buildFolder(size, model) {
-  const out = join(ROOT, "var", "speed", size);
+  const out = join(ROOT, "var", "speed", published ? "trained" : size);
   execFileSync(join(ROOT, ".venv", "Scripts", "python.exe"), [
     "-c", "import sys; from pathlib import Path; import build_site; build_site.build(*map(Path, sys.argv[1:]))",
     out, model, join(ROOT, "var", "models", `ettin-${size}`),
@@ -36,8 +41,9 @@ function buildFolder(size, model) {
 }
 
 async function measure(size) {
-  const name = `speed-${size}${args.full ? "" : ".int8"}.onnx`;
-  const model = join(ROOT, "var", "export", name);
+  const file = published ? "marker.int8.onnx" : `speed-${size}${args.full ? "" : ".int8"}.onnx`;
+  const name = published?.file ?? file;  // build_site gives the site's file its published name
+  const model = join(ROOT, "var", "export", file);
   const folder = buildFolder(size, model);
   const server = await serve(folder);
   const page = await openPage(server.url + "bench.html", { headed: args.headed });
@@ -74,6 +80,7 @@ async function measure(size) {
 
     return {
       size, threads, headed: args.headed, mains,
+      ...(published && { model_sha256: published.sha256 }),
       median_s: Number(((seconds[TIMED / 2 - 1] + seconds[TIMED / 2]) / 2).toFixed(3)),
       slowest_s: Number(seconds.at(-1).toFixed(3)),
       runs: seconds.length,
@@ -92,13 +99,14 @@ async function measure(size) {
 function save(row) {
   const results = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, "utf8")) : {};
   const same = (other) => other.size === row.size && other.threads === row.threads && other.headed === row.headed;
-  const before = args.full ? results[`full_precision_${row.size}`] : results.sizes?.find(same);
+  const list = args.trained ? "trained" : "sizes";
+  const before = args.full ? results[`full_precision_${row.size}`] : results[list]?.find(same);
   if (args.full) {
     results[`full_precision_${row.size}`] = row;
   } else {
-    results.sizes ??= [];
-    const at = results.sizes.findIndex(same);
-    results.sizes.splice(at < 0 ? results.sizes.length : at, at < 0 ? 0 : 1, row);
+    results[list] ??= [];
+    const at = results[list].findIndex(same);
+    results[list].splice(at < 0 ? results[list].length : at, at < 0 ? 0 : 1, row);
   }
   mkdirSync(join(ROOT, "eval", "results"), { recursive: true });
   writeFileSync(RESULTS, JSON.stringify(results, null, 2) + "\n");
@@ -106,4 +114,5 @@ function save(row) {
   if (before) console.log(`  the run before this one had a median of ${before.median_s} s`);
 }
 
-for (const size of args.size ? [args.size] : ["17m", "32m", "68m"]) save(await measure(size));
+const sizes = args.trained ? ["68m"] : args.size ? [args.size] : ["17m", "32m", "68m"];
+for (const size of sizes) save(await measure(size));

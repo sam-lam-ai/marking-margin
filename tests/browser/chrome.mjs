@@ -109,9 +109,15 @@ export async function openPage(url, { headed = false } = {}) {
     const { errorText } = await send("Page.navigate", { url }, sessionId);
     if (errorText) throw new Error(`Could not open ${url}: ${errorText}`);
 
-    const evaluate = async (js) => {
-      const { result, exceptionDetails } = await send(
-        "Runtime.evaluate", { expression: js, awaitPromise: true, returnByValue: true }, sessionId);
+    // Chrome may never answer, for example when a worker dies without a word, so every question has a time limit.
+    const evaluate = async (js, ms = 120_000) => {
+      let timer;
+      const { result, exceptionDetails } = await Promise.race([
+        send("Runtime.evaluate", { expression: js, awaitPromise: true, returnByValue: true }, sessionId),
+        new Promise((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error(`No answer after ${ms} ms: ${js.slice(0, 200)}`)), ms);
+        }),
+      ]).finally(() => clearTimeout(timer));
       if (exceptionDetails) {
         throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.exception?.value
           ?? exceptionDetails.text);

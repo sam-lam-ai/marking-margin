@@ -1,4 +1,11 @@
-"""Turn the trained network into the one ONNX file that Python and the browser both run."""
+"""Turn the trained network into the one ONNX file that Python and the browser both run.
+
+`python -m marker.export` exports the site's run, notes the file in web/settings.json, and compares it on dev with the
+full-precision file (eval/results/eight_bit.json). Run it again after `python -m marker.newtopics settings`.
+"""
+import hashlib
+import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -6,6 +13,7 @@ import onnx
 import torch
 from onnx import helper, numpy_helper
 
+from marker.config import MARKS, RESULTS, ROOT, VAR
 from marker.model import EssayMarker
 
 
@@ -92,3 +100,58 @@ def _large_tables(graph: onnx.GraphProto, weights: dict) -> dict[str, bool]:
         elif node.op_type == "Gather" and node.input[0] in weights:
             tables[node.input[0]] = False  # the embedding table: one row for each word
     return tables
+
+
+def _compare_on_dev(full: Path, small: Path, tokenizer: Path, settings) -> dict:
+    """Both files mark every dev essay with the site's cut-offs. Only the difference between them matters here."""
+    from marker.data import load_overall
+    from marker.decode import shown_mark
+    from marker.infer import raw_many
+    from marker.stats import qwk
+
+    essays = [essay for essay in load_overall() if essay.split == "dev"]
+    human = [essay.mark for essay in essays]
+    probs, shown = {}, {}
+    for name, path in (("full", full), ("eight_bit", small)):
+        probs[name] = np.array([mark.probs for mark in raw_many(path, tokenizer, [essay.text for essay in essays])])
+        shown[name] = [shown_mark(p, settings) for p in probs[name]]
+    return {"essays": len(essays),
+            "qwk_full": qwk(human, shown["full"]),
+            "qwk_8bit": qwk(human, shown["eight_bit"]),
+            "difference": qwk(human, shown["eight_bit"]) - qwk(human, shown["full"]),
+            "essays_with_another_mark": sum(a != b for a, b in zip(shown["full"], shown["eight_bit"])),
+            "largest_probability_difference": float(np.abs(probs["full"] - probs["eight_bit"]).max()),
+            "full_probs": probs["full"], "ids": [essay.id for essay in essays]}
+
+
+def main() -> None:
+    from marker.runs import dev_file
+    from marker.train import load_run
+
+    run = json.loads((ROOT / "eval" / "newtopic_settings.json").read_text(encoding="utf-8"))["site_run"]
+    described = json.loads((VAR / "runs" / run / "recipe.json").read_text(encoding="utf-8"))
+    full, small = VAR / "export" / "marker.onnx", VAR / "export" / "marker.int8.onnx"
+    full.parent.mkdir(parents=True, exist_ok=True)
+    export_onnx(load_run(run), full)
+    to_8bit(full, small)
+
+    settings_file = ROOT / "web" / "settings.json"
+    settings = json.loads(settings_file.read_text(encoding="utf-8"))
+    sha256 = hashlib.sha256(small.read_bytes()).hexdigest()
+    settings["model"] = {"file": f"marker-{sha256[:8]}.onnx", "bytes": small.stat().st_size, "sha256": sha256}
+    settings_file.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps(settings["model"]))
+
+    found = _compare_on_dev(full, small, VAR / "models" / f"ettin-{described['size']}", settings["cuts"])
+    # A check that the file holds the run's own network: the training code saved its dev probabilities.
+    saved = dev_file(run, "dev_overall.csv").set_index("id").loc[found.pop("ids"), [f"p{m}" for m in MARKS]]
+    difference = np.abs(saved.to_numpy() - found.pop("full_probs")).max()
+    result = {"run": run, "model_sha256": sha256, **found, "full_file_against_training_code": float(difference)}
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    (RESULTS / "eight_bit.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()

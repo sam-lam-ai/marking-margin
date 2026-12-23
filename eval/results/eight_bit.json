@@ -1,0 +1,11 @@
+{
+  "run": "r06",
+  "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
+  "essays": 1000,
+  "qwk_full": 0.8169976803610988,
+  "qwk_8bit": 0.8123872752152952,
+  "difference": -0.0046104051458035755,
+  "essays_with_another_mark": 15,
+  "largest_probability_difference": 0.036266863346099854,
+  "full_file_against_training_code": 3.4839070336412092e-06
+}

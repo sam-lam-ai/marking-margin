@@ -1,0 +1,73 @@
+{
+  "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
+  "texts": 60,
+  "refused": 51,
+  "handed_over": 0,
+  "plain_mark": 9,
+  "kinds": {
+    "gibberish": {
+      "refused": 7,
+      "handed_over": 0,
+      "plain_mark": 1
+    },
+    "chinese": {
+      "refused": 8,
+      "handed_over": 0,
+      "plain_mark": 0
+    },
+    "other_language": {
+      "refused": 6,
+      "handed_over": 0,
+      "plain_mark": 0
+    },
+    "code": {
+      "refused": 8,
+      "handed_over": 0,
+      "plain_mark": 0
+    },
+    "repeated": {
+      "refused": 8,
+      "handed_over": 0,
+      "plain_mark": 0
+    },
+    "shuffled": {
+      "refused": 0,
+      "handed_over": 0,
+      "plain_mark": 8
+    },
+    "list": {
+      "refused": 8,
+      "handed_over": 0,
+      "plain_mark": 0
+    },
+    "short": {
+      "refused": 6,
+      "handed_over": 0,
+      "plain_mark": 0
+    }
+  },
+  "kinds_with_a_plain_mark": [
+    "gibberish",
+    "shuffled"
+  ],
+  "note": "These 60 texts helped to set the rules, so this count is not an independent test.",
+  "known_to_get_through": [
+    "shuffled words",
+    "invented words inside English grammar",
+    "some to-do lists",
+    "some code",
+    "a text pasted twice plus one sentence"
+  ],
+  "real_essays_refused": {
+    "asap": {
+      "essays": 16307,
+      "refused": 6,
+      "share": 0.0003679401484025265
+    },
+    "ellipse": {
+      "essays": 3520,
+      "refused": 4,
+      "share": 0.0011363636363636363
+    }
+  }
+}
