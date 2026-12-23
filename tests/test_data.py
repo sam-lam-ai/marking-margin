@@ -175,7 +175,7 @@ def test_persuade_keeps_one_row_per_essay_and_notices_a_cut_off_file(monkeypatch
     train.write_text(lines.rstrip("\n")[:-2 if cut_off else None], encoding="utf-8", newline="\n")
     monkeypatch.setattr(data, "VAR", tmp_path)
     monkeypatch.setattr(data, "fetch", lambda key: train)
-    monkeypatch.setattr(data, "_zip_csv", lambda key, password, **options: pd.DataFrame([row("c")], columns=header))
+    monkeypatch.setattr(data, "zip_csv", lambda key, password, **options: pd.DataFrame([row("c")], columns=header))
     if cut_off:
         with pytest.raises(ValueError, match="middle of a line"):
             data._persuade()

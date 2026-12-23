@@ -23,7 +23,7 @@ import torch
 from marker import runs
 from marker.calibrate import PLAIN_CUTS
 from marker.config import MARKS, MAX_TOKENS, SKILLS
-from marker.data import Essay, LanguageEssay, load_language, load_overall
+from marker.data import Essay, LanguageEssay, load_language, load_overall, same_topic
 from marker.decode import average_mark, shown_mark
 from marker.model import EssayMarker, encode, load_encoder
 from marker.runs import Recipe, dev_score
@@ -75,23 +75,19 @@ def _free_bytes() -> int:
 
 # Which essays, in what order.
 
-def _same(topic: str) -> str:
-    return topic.strip().lower()
-
-
 def _training_essays(overall: list[Essay], language: list[LanguageEssay], leave_topic: str | None,
                      leave_fold: int | None) -> tuple[list[Essay], list[LanguageEssay]]:
     """The fit essays, without the left-out topic and the left-out ELLIPSE fold."""
-    topic = None if leave_topic is None else _same(leave_topic)
-    if topic is not None and not any(_same(e.topic) == topic for e in [*overall, *language]):
+    topic = None if leave_topic is None else same_topic(leave_topic)
+    if topic is not None and not any(same_topic(e.topic) == topic for e in [*overall, *language]):
         raise ValueError(f"no essay has the topic {leave_topic!r}")
-    fold_topics = {_same(e.topic) for e in language if e.fold == leave_fold}
+    fold_topics = {same_topic(e.topic) for e in language if e.fold == leave_fold}
     if leave_fold is not None and not fold_topics:
         raise ValueError(f"no essay is in fold {leave_fold!r}")
     # The extra essays on the fold's topics go too: otherwise those topics would not be unseen.
-    fit = [e for e in overall if e.split == "fit" and _same(e.topic) != topic
-           and not (e.kind == "extra" and _same(e.topic) in fold_topics)]
-    fit_language = [e for e in language if e.split == "fit" and _same(e.topic) != topic and e.fold != leave_fold]
+    fit = [e for e in overall if e.split == "fit" and same_topic(e.topic) != topic
+           and not (e.kind == "extra" and same_topic(e.topic) in fold_topics)]
+    fit_language = [e for e in language if e.split == "fit" and same_topic(e.topic) != topic and e.fold != leave_fold]
     return fit, fit_language
 
 
@@ -297,6 +293,9 @@ def mark_texts(name: str, texts: list[str]) -> tuple[np.ndarray, np.ndarray, np.
     encoded = [encode(tokenizer, text, MAX_TOKENS) for text in texts]
     out = _predict(model.to(device), [e.ids for e in encoded], tokenizer.pad_token_id, part_limit(described["size"]),
                    device)
+    del model  # the 8B model needs the card's memory later in the same process
+    gc.collect()
+    torch.cuda.empty_cache()
     return _softmax(out["newer"]), out["language"], np.array([e.cut for e in encoded])
 
 
@@ -311,7 +310,7 @@ def _check_teacher(recipe: Recipe, leave_topic: str | None, leave_fold: int | No
     teacher = _described(folder)
     # A teacher that trained on what this run leaves out would pass it on.
     saw_topic = leave_topic is not None and (teacher["leave_topic"] is None
-                                             or _same(teacher["leave_topic"]) != _same(leave_topic))
+                                             or same_topic(teacher["leave_topic"]) != same_topic(leave_topic))
     if saw_topic or (leave_fold is not None and teacher["leave_fold"] != leave_fold):
         raise ValueError(f"the teacher {recipe.teacher!r} did not leave out what this run leaves out")
 

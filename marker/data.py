@@ -59,14 +59,14 @@ def _groups(table: pd.DataFrame, columns: dict[str, str]) -> list[dict[str, str]
             for row in rows]
 
 
-def _marked(table: pd.DataFrame, id_column: str, mark_column: str, grade_column: str,
+def marked_table(table: pd.DataFrame, id_column: str, mark_column: str, grade_column: str,
             group_columns: dict[str, str]) -> pd.DataFrame:
     return pd.DataFrame({"id": table[id_column], "text": table["full_text"], "topic": table["prompt_name"],
                          "mark": pd.to_numeric(table[mark_column], errors="coerce"),
                          "grade": table[grade_column], "groups": _groups(table, group_columns)})
 
 
-def _zip_csv(key: str, password: bytes | None = None, **options) -> pd.DataFrame:
+def zip_csv(key: str, password: bytes | None = None, **options) -> pd.DataFrame:
     """The one CSV file inside a downloaded zip, read in memory."""
     if password is None:
         opened = zipfile.ZipFile(fetch(key))
@@ -83,7 +83,7 @@ def _zip_csv(key: str, password: bytes | None = None, **options) -> pd.DataFrame
 
 def _asap() -> pd.DataFrame:
     """ASAP 2.0's training split."""
-    return _marked(_zip_csv("asap/train.zip", dtype={"essay_id": str}), "essay_id", "score", "grade_level",
+    return marked_table(zip_csv("asap/train.zip", dtype={"essay_id": str}), "essay_id", "score", "grade_level",
                    ASAP_GROUPS)
 
 
@@ -105,7 +105,7 @@ def _persuade() -> pd.DataFrame:
         # The address announces no size, so make sure the file did not stop in the middle of its last line.
         if pd.isna(chunk[LAST_COLUMN].iloc[-1]):
             raise ValueError(f"{train.name} ends in the middle of a line: delete it and download it again")
-        test = _zip_csv("persuade/test.zip", b"persuade_test", **options)
+        test = zip_csv("persuade/test.zip", b"persuade_test", **options)
         essays = pd.concat([*slim, test])[columns]
         essays = essays.drop_duplicates("essay_id_comp")
         cache.parent.mkdir(parents=True, exist_ok=True)
@@ -113,24 +113,29 @@ def _persuade() -> pd.DataFrame:
         essays.to_csv(partial, index=False, encoding="utf-8")
         os.replace(partial, cache)
     table = pd.read_csv(cache, dtype={"essay_id_comp": str}, encoding="utf-8")
-    return _marked(table, "essay_id_comp", "holistic_essay_score", "grade_level", ASAP_GROUPS)
+    return marked_table(table, "essay_id_comp", "holistic_essay_score", "grade_level", ASAP_GROUPS)
 
 
 def _ellipse() -> pd.DataFrame:
     """ELLIPSE's training file."""
-    return _language(pd.read_csv(fetch("ellipse/train.csv"), dtype={"text_id_kaggle": str}, encoding="utf-8"))
+    return language_table(pd.read_csv(fetch("ellipse/train.csv"), dtype={"text_id_kaggle": str}, encoding="utf-8"))
 
 
-def _language(table: pd.DataFrame) -> pd.DataFrame:
+def language_table(table: pd.DataFrame) -> pd.DataFrame:
     """A table in the columns of ELLIPSE's files."""
     return pd.DataFrame({"id": table["text_id_kaggle"], "text": table["full_text"], "topic": table["prompt"],
                          "scores": list(zip(*(table[skill.capitalize()].astype(float) for skill in SKILLS))),
                          "grade": table["grade"], "groups": _groups(table, ELLIPSE_GROUPS)})
 
 
+def same_topic(topic: str) -> str:
+    """A topic's name, without the capitals and outer spaces that files may differ in."""
+    return topic.strip().lower()
+
+
 # Splitting.
 
-def _usable(table: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+def usable(table: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     """The essays that can be used, and how many were left out for each reason."""
     no_text = table["text"].fillna("").str.strip() == ""
     if "mark" in table:
@@ -193,9 +198,9 @@ def make_splits() -> None:
     """Label every essay, draw dev and the folds, and write data/splits.csv (once) and data/data_report.json."""
     if SPLITS.exists():
         raise FileExistsError(f"{SPLITS.name} exists. The splits are locked: every result rests on them.")
-    asap, asap_left_out = _usable(_asap())
-    persuade, persuade_left_out = _usable(_persuade())
-    ellipse, ellipse_left_out = _usable(_ellipse())
+    asap, asap_left_out = usable(_asap())
+    persuade, persuade_left_out = usable(_persuade())
+    ellipse, ellipse_left_out = usable(_ellipse())
 
     exact, near, matched = _match(dict(zip(asap.id, asap.text)), dict(zip(persuade.id, persuade.text)))
     asap = asap.assign(kind=["older" if i in exact | near else "newer" for i in asap.id])
@@ -279,7 +284,7 @@ def _write_report(report: dict) -> None:
 
 # Loading what the splits say.
 
-def _splits(source: str) -> dict[str, tuple[str, str, str]]:
+def read_splits(source: str) -> dict[str, tuple[str, str, str]]:
     """id -> (kind, split, fold) for one source."""
     table = pd.read_csv(SPLITS, dtype=str, keep_default_na=False, encoding="utf-8")
     table = table[table.source == source]
@@ -290,7 +295,7 @@ def load_overall(extra: bool = False) -> list[Essay]:
     """The marked essays of ASAP 2.0's training split and, with `extra`, the PERSUADE essays that are not in it."""
     essays = []
     for source, read in [("asap", _asap)] + ([("persuade", _persuade)] if extra else []):
-        listed, table = _splits(source), read()
+        listed, table = read_splits(source), read()
         table = table[table.id.isin(listed)]
         if len(table) != len(listed):
             raise ValueError(f"{source}: {len(listed) - len(table)} essays in the splits are not in the data")
@@ -302,7 +307,7 @@ def load_overall(extra: bool = False) -> list[Essay]:
 
 def load_language() -> list[LanguageEssay]:
     """The essays of ELLIPSE's training file, with their six language scores."""
-    listed, table = _splits("ellipse"), _ellipse()
+    listed, table = read_splits("ellipse"), _ellipse()
     table = table[table.id.isin(listed)]
     if len(table) != len(listed):
         raise ValueError(f"ellipse: {len(listed) - len(table)} essays in the splits are not in the data")
@@ -330,7 +335,7 @@ def ratings_for(ids: set[str], left_out: dict | None = None) -> dict[str, list[t
     `left_out`, if given, receives the number of essays left out for each of the two reasons.
     """
     raters = [[f"{skill.capitalize()}_{rater}" for skill in SKILLS] for rater in (1, 2)]
-    table = _zip_csv("ellipse/raw_ratings.zip", b"ellipse_raw_data", dtype={"text_id_kaggle": str},
+    table = zip_csv("ellipse/raw_ratings.zip", b"ellipse_raw_data", dtype={"text_id_kaggle": str},
                      usecols=["text_id_kaggle", *raters[0], *raters[1]])
     table = table[table.text_id_kaggle.isin(ids)]
     ratings = {}

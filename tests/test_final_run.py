@@ -1,6 +1,5 @@
 """The one-run guard, the freeze, and the stages with made-up essays and stand-in models. No locked file is read."""
 import json
-import random
 import re
 import subprocess
 from types import SimpleNamespace
@@ -12,8 +11,7 @@ import pytest
 from eval import figures, final_run, freeze, measures, stages
 from eval.freeze import StopRun
 from marker.config import TEST_TOPICS
-from marker.data import Essay, LanguageEssay
-from marker.llm import LlmMark
+from tests.madeup import job, ratings, source, tables  # noqa: F401  (job is a fixture)
 
 
 # The guard.
@@ -134,72 +132,11 @@ def test_refreeze_is_refused_once_a_results_file_exists(project):
 
 # The stages, with made-up essays.
 
-def text(seed: str, words: int = 60) -> str:
-    """Made-up words among common English ones, so that the refusal rules let it through."""
-    rng = random.Random(seed)
-    made_up = lambda: "".join(rng.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(6))
-    return " ".join(made_up() if n % 2 else rng.choice(("the", "and", "of", "to", "in", "is")) for n in range(words))
-
-
-def probabilities(essay: str) -> np.ndarray:
-    rng = np.random.default_rng(list(essay.encode()[:40]))
-    return rng.dirichlet(np.ones(6))
-
-
-def outputs(texts):
-    return (np.array([probabilities(t) for t in texts]).reshape(len(texts), 6),
-            np.array([np.random.default_rng(len(t)).uniform(1, 5, 6) for t in texts]).reshape(len(texts), 6),
-            np.zeros(len(texts), dtype=bool))
-
-
-TRAINING = [Essay(f"t{n}", text(f"train{n}", 40 + n % 50), TEST_TOPICS[n % 5], "newer", 1 + n % 6, {},
-                  "dev" if n % 3 == 0 else "fit") for n in range(300)]
-TRAINING_LANGUAGE = [LanguageEssay(f"tl{n}", text(f"trainl{n}"), f"prompt {n % 5}", (3.0,) * 6, {}, "fit", n % 5)
-                     for n in range(20)]
-
-
-def tables() -> dict:
-    asap = pd.DataFrame([{"id": f"a{n}", "text": text(f"asap{n}", 55 + n % 60), "topic": TEST_TOPICS[n % 5],
-                          "mark": 1 + n % 6, "groups": {"english_learner": "Yes" if n % 4 == 0 else "No"}}
-                         for n in range(120)])
-    asap.loc[7, "text"] = TRAINING[1].text  # a copy of a fit essay
-    asap.loc[8, "text"] = TRAINING[3].text  # a copy of a dev essay
-    language = pd.DataFrame([{"id": f"l{n}", "text": text(f"lang{n}"), "topic": f"prompt {n % 6}",  # 5: in no fold
-                              "scores": tuple(1.0 + (n + k) % 5 for k in range(6)), "groups": {"gender": "F"}}
-                             for n in range(30)])
-    csee = pd.DataFrame([{"id": f"c{n}", "text": text(f"csee{n}"), "topic": str(n % 2), "teacher": float(n % 21)}
-                         for n in range(100)])
-    return {"asap": asap, "language": language, "csee": csee}
-
-
-def ratings(ids, left_out=None):
-    return {i: [tuple(1.0 + (n + k) % 5 for k in range(6)), tuple(1.0 + (n + k // 2) % 5 for k in range(6))]
-            for n, i in enumerate(ids) if i != "l4"}
-
-
-@pytest.fixture
-def job(monkeypatch, tmp_path):
-    calls = []
-    monkeypatch.setattr(stages, "load_overall", lambda extra=False: TRAINING)
-    monkeypatch.setattr(stages, "load_language", lambda: TRAINING_LANGUAGE)
-    monkeypatch.setattr(stages, "_mark_site", lambda texts: (calls.append("site"), outputs(texts))[1])
-    monkeypatch.setattr(stages, "_mark_run", lambda run, texts: (calls.append(run), outputs(texts))[1])
-
-    def mark_llm(texts, prompt, path):
-        calls.append("llm")
-        return {i: LlmMark(3, tuple(probabilities(t))) for i, t in texts.items()}
-
-    monkeypatch.setattr(stages, "_mark_llm", mark_llm)
-    monkeypatch.setattr(stages, "_check_llm", lambda: None)
-    monkeypatch.setattr(stages, "_check_card", lambda gib: None)
-    source = stages.Source(tables=tables, ratings=ratings, learned_from=("fit", "dev"), llm_size=40)
-    return SimpleNamespace(job=stages.Job(tmp_path / "marks", source), calls=calls, folder=tmp_path / "marks")
-
-
 def test_near_copies_are_left_out_and_counted(job):
     stages.run(job.job)
     opened = json.loads((job.folder / "open.json").read_text(encoding="utf-8"))
-    assert opened["asap"]["counts"] == {"essays": 120, "no_text": 0, "no_mark": 0, "near_copies": 2, "scored": 118}
+    counts = opened["asap"]["counts"]
+    assert (counts["essays"], counts["near_copies"], counts["scored"]) == (500, 2, 498)
     assert not {"a7", "a8"} & set(opened["asap"]["ids"])
     assert "a7" not in set(pd.read_csv(job.folder / "site-asap.csv").id)
 
@@ -207,7 +144,7 @@ def test_near_copies_are_left_out_and_counted(job):
 def test_unknown_topic_stops_before_anything_is_marked(job):
     wrong = tables()
     wrong["asap"].loc[[0, 1], "topic"] = "Another topic"
-    job.job.source = stages.Source(lambda: wrong, ratings, ("fit", "dev"), 40)
+    job.job.source = source(lambda: wrong)
     with pytest.raises(StopRun) as stopped:
         stages.run(job.job)
     assert "'Another topic' (2 essays)" in str(stopped.value)
@@ -254,8 +191,9 @@ def test_early_stages_print_no_scores(job, capsys):
     printed = capsys.readouterr()
     lines = (printed.out + printed.err).splitlines()
     assert lines
+    allowed = r"[a-z0-9 \-]+: (already done|\d+ essays, \d+ s)|language: \d+ essays on a topic in no fold"
     for line in lines:
-        assert re.fullmatch(r"[a-z0-9 \-]+: (already done|\d+ essays, \d+ s)", line), line
+        assert re.fullmatch(allowed, line), line
 
 
 def test_seven_results_files(job):
@@ -263,13 +201,13 @@ def test_seven_results_files(job):
     results = measures.build(job.job)
     assert list(results) == ["overall", "new_topics", "language", "fairness", "comparison", "school", "targets"]
     json.dumps(results, allow_nan=False)
-    assert results["overall"]["counts"]["scored"] == 118
+    assert results["overall"]["counts"]["scored"] == 498
     assert results["language"]["counts"]["without_two_ratings"] == 1
     assert [p["share"] for p in results["new_topics"]["handover_curve"]] == [n / 20 for n in range(11)]
-    assert results["comparison"]["essays"] == 40
+    assert results["comparison"]["essays"] == 200
     # "prompt 5" is in no fold, so its essays go to the first model.
     first = pd.read_csv(job.folder / "newtopic-nt1-cars.csv")
-    assert {f"l{n}" for n in range(5, 30, 6)} <= set(first.id[first["set"] == "language"])
+    assert {f"l{n}" for n in range(5, 120, 6)} <= set(first.id[first["set"] == "language"])
     # No essay text reaches a saved file or a result.
     saved = "".join(p.read_text(encoding="utf-8") for p in job.folder.iterdir()) + json.dumps(results)
     assert tables()["asap"].text[0][:40] not in saved
@@ -300,7 +238,7 @@ def test_columns_prints_names_and_nothing_else(monkeypatch, capsys):
         asked.append(options)
         return pd.DataFrame(columns=["essay_id", "full_text"])
 
-    monkeypatch.setattr(final_run, "_zip_csv", read)
+    monkeypatch.setattr(final_run, "zip_csv", read)
     final_run.main(["--columns"])
     assert capsys.readouterr().out == "ASAP 2.0 test: essay_id, full_text\nELLIPSE test: essay_id, full_text\n"
     assert asked == [{"nrows": 0}, {"nrows": 0}]

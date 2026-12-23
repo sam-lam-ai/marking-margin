@@ -29,8 +29,9 @@ os.environ["TQDM_DISABLE"] = "1"
 from eval import freeze, measures, stages
 from eval.freeze import StopRun
 from marker.config import RESULTS, ROOT, SEED, VAR
-from marker.data import ASAP_GROUPS, _language, _marked, _splits, _zip_csv, ratings_for
+from marker.data import ASAP_GROUPS, language_table, marked_table, read_splits, zip_csv, ratings_for
 from marker.download import FILES
+from marker import llm
 from marker.llm import OllamaError
 
 # The test files: key, password (printed in each dataset's README).
@@ -45,7 +46,7 @@ PACKAGES = ("numpy", "pandas", "torch", "transformers", "onnxruntime")
 # Where the essays come from. Both readings go through the same three parsers.
 
 def _asap_table(raw: pd.DataFrame) -> pd.DataFrame:
-    return _marked(raw, "essay_id", "score", "grade_level", ASAP_GROUPS)
+    return marked_table(raw, "essay_id", "score", "grade_level", ASAP_GROUPS)
 
 
 def _exam_table(raw: pd.DataFrame) -> pd.DataFrame:
@@ -57,27 +58,27 @@ def _exam_table(raw: pd.DataFrame) -> pd.DataFrame:
 
 def test_tables() -> dict:
     key, password = ASAP_TEST
-    asap = _zip_csv(key, password, dtype={"essay_id": str})
+    asap = zip_csv(key, password, dtype={"essay_id": str})
     key, password = ELLIPSE_TEST
-    language = _zip_csv(key, password, dtype={"text_id_kaggle": str})
+    language = zip_csv(key, password, dtype={"text_id_kaggle": str})
     exam = pd.read_csv(ROOT / FILES["csee/data.csv"].target, encoding="utf-8")
-    return {"asap": _asap_table(asap), "language": _language(language), "csee": _exam_table(exam)}
+    return {"asap": _asap_table(asap), "language": language_table(language), "csee": _exam_table(exam)}
 
 
 def rehearsal_tables() -> dict:
     """Dev essays in the columns of the test files. For CSEE: dev essays with their marks stretched to 0-20, so that no
     real exam result is seen early.
     """
-    dev = {source: [i for i, (kind, split, _) in _splits(source).items() if split == "dev" and kind != "older"]
+    dev = {source: [i for i, (kind, split, _) in read_splits(source).items() if split == "dev" and kind != "older"]
            for source in ("asap", "ellipse")}
-    asap = _zip_csv("asap/train.zip", dtype={"essay_id": str})
+    asap = zip_csv("asap/train.zip", dtype={"essay_id": str})
     asap = asap[asap["essay_id"].isin(dev["asap"])]
     language = pd.read_csv(ROOT / FILES["ellipse/train.csv"].target, dtype={"text_id_kaggle": str}, encoding="utf-8")
     some = asap.sample(min(EXAM_REHEARSAL, len(asap)), random_state=SEED)
     exam = pd.DataFrame({"essay_id": some["essay_id"], "prompt_id": pd.factorize(some["prompt_name"], sort=True)[0],
                          "essay": some["full_text"], "overall_score": (some["score"] - 1) * 4})
     language = language[language["text_id_kaggle"].isin(dev["ellipse"])]
-    return {"asap": _asap_table(asap), "language": _language(language), "csee": _exam_table(exam)}
+    return {"asap": _asap_table(asap), "language": language_table(language), "csee": _exam_table(exam)}
 
 
 def final_source() -> stages.Source:
@@ -107,8 +108,10 @@ def preflight(files: tuple[str, ...]) -> None:
         raise StopRun(f"not downloaded or incomplete: {', '.join(missing)} (python -m marker.download)")
     if os.name == "nt" and _on_battery():
         raise StopRun("the laptop runs on battery: plug it in, then run the same command again")
-    stages._check_card(4)
-    stages._check_llm()
+    if freeze.sha256("var/export/marker.int8.onnx") != stages.site_settings()["model"]["sha256"]:
+        raise StopRun("var/export/marker.int8.onnx is not the model file that web/settings.json names")
+    stages.check_card(4)
+    stages.check_llm()
 
 
 @contextmanager
@@ -139,7 +142,8 @@ def quietly(run, folder: Path) -> None:
         log.write_text(traceback.format_exc(), encoding="utf-8")
         places = [f"  {Path(f.filename).name}:{f.lineno} in {f.name}"
                   for f in traceback.extract_tb(error.__traceback__)]
-        said = f"{type(error).__name__}. The full message, which may quote data, is in {log.name} beside the saved marks."
+        said = (f"{type(error).__name__}. The full message, which may quote data, is in {log.name}, "
+                "beside the saved marks.")
         sys.exit("\n".join(["stopped by a fault:", *places, said]))
 
 
@@ -150,31 +154,45 @@ def write_results(folder: Path, results: dict) -> None:
     texts = {name: json.dumps(results[name.removesuffix(".json")], indent=2, ensure_ascii=False, allow_nan=False) + "\n"
              for name in freeze.RESULT_FILES}
     for name, text in texts.items():
-        stages._write(folder / name, lambda partial: partial.write_text(text, encoding="utf-8", newline="\n"))
+        stages.write_whole(folder / name, lambda partial: partial.write_text(text, encoding="utf-8", newline="\n"))
 
 
-def lock_content(job: stages.Job) -> dict:
+def start_of_run() -> dict:
+    """What the lock file says about the start. Noted then, because hours may pass before it is written."""
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
+    return {"commit": commit.stdout.strip(),
+            "ollama_version": {"run": llm.server_info()["ollama_version"],
+                               "dev": stages.llm_settings()["ollama_version"]}}
+
+
+def lock_content(job: stages.Job, started: dict) -> dict:
     opened = job.opened
-    return {"commit": commit.stdout.strip(), "date": datetime.now().astimezone().isoformat(timespec="seconds"),
+    return {**started, "date": datetime.now().astimezone().isoformat(timespec="seconds"),
             "essays": {name: opened[name]["counts"] for name in stages.SETS},
             "packages": {name: metadata.version(name) for name in PACKAGES},
             "llm_digest": stages.llm_settings()["digest"]}
 
 
-def make(job: stages.Job, results_dir: Path) -> None:
+def make(job: stages.Job, results_dir: Path, recheck=lambda: None) -> None:
+    """`recheck` compares the frozen hashes once more, in case a file changed while the stages ran."""
+    started = start_of_run()
     stages.run(job)
     results = measures.build(job)
+    empty = [row["id"] for row in results["targets"] if row["value"] is None]
+    if empty:  # a fault to repair, which can't be done once a results file exists
+        raise StopRun(f"no value could be worked out for target {', '.join(empty)}: nothing is written")
     # Worked out before anything is written: results without a lock could be neither locked nor fixed.
-    lock = json.dumps(lock_content(job), indent=2) + "\n"
+    lock = json.dumps(lock_content(job, started), indent=2) + "\n"
+    recheck()
     write_results(results_dir, results)
-    stages._write(results_dir / freeze.LOCK, lambda partial: partial.write_text(lock, encoding="utf-8", newline="\n"))
+    stages.write_whole(results_dir / freeze.LOCK,
+                       lambda partial: partial.write_text(lock, encoding="utf-8", newline="\n"))
     print(f"written: the seven results files and {freeze.LOCK}")
 
 
 def _columns() -> None:
     for title, (key, password) in (("ASAP 2.0 test", ASAP_TEST), ("ELLIPSE test", ELLIPSE_TEST)):
-        print(f"{title}: {', '.join(_zip_csv(key, password, nrows=0).columns)}")
+        print(f"{title}: {', '.join(zip_csv(key, password, nrows=0).columns)}")
 
 
 def _rehearse() -> None:
@@ -187,7 +205,7 @@ def _final() -> None:
     freeze.guard()
     with awake():
         preflight((*NEEDED, ASAP_TEST[0], ELLIPSE_TEST[0]))
-        make(stages.Job(ROOT / freeze.STAGES, final_source()), RESULTS)
+        make(stages.Job(ROOT / freeze.STAGES, final_source()), RESULTS, recheck=freeze.check_frozen)
 
 
 def main(argv: list[str] | None = None) -> None:

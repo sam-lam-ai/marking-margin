@@ -3,8 +3,12 @@
 Each stage saves its file and a repeated command skips it. Nothing here works out a measure, and nothing printed holds a
 mark: only counts and times. The files hold ids and numbers, never a text.
 
+Stage 1 also saves a stamp of the code and settings that the marks are made from: after a change to any of them the
+saved marks are not used again.
+
 A stage's marks are a table with the columns id, p1..p6 (mark probabilities), raw_<skill> (before the stretch) and cut.
 """
+import hashlib
 import json
 import math
 import os
@@ -19,10 +23,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from eval import checks
 from eval.freeze import StopRun
 from marker import llm
 from marker.config import LLM_TEST, MARKS, ROOT, SKILLS, TEST_TOPICS, VAR
-from marker.data import Essay, _usable, draw_in_proportion, load_language, load_overall
+from marker.data import ASAP_GROUPS, ELLIPSE_GROUPS, Essay, draw_in_proportion, load_language, load_overall, same_topic
 from marker.nearcopies import near_copies
 from marker.textrules import count_words
 from marker.wordcount import known_topics, left_out_marks
@@ -31,23 +36,25 @@ SETS = ("asap", "language", "csee")  # the two test sets, and the Chinese studen
 P = [f"p{mark}" for mark in MARKS]
 RAW_SCORES = [f"raw_{skill}" for skill in SKILLS]
 MODEL_FILE = VAR / "export" / "marker.int8.onnx"
-EXAM_TOP = 20
+# What the saved marks are made from.
+STAMPED = ("marker/*.py", "eval/stages.py", "eval/checks.py", "eval/final_run.py", "web/settings.json",
+           "eval/newtopic_settings.json", "eval/llm_settings.json")
 
 
-def _json(path: Path) -> dict:
+def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def site_settings() -> dict:
-    return _json(ROOT / "web" / "settings.json")
+    return read_json(ROOT / "web" / "settings.json")
 
 
 def topic_settings() -> dict:
-    return _json(ROOT / "eval" / "newtopic_settings.json")
+    return read_json(ROOT / "eval" / "newtopic_settings.json")
 
 
 def llm_settings() -> dict:
-    return _json(ROOT / "eval" / "llm_settings.json")
+    return read_json(ROOT / "eval" / "llm_settings.json")
 
 
 @dataclass(frozen=True)
@@ -58,6 +65,13 @@ class Source:
     ratings: Callable[[set], dict]  # ids -> {id: [first rater's six scores, second rater's]}
     learned_from: tuple[str, ...]  # the splits that the marker learned from or was tuned on
     llm_size: int = LLM_TEST
+
+
+def stamp() -> str:
+    digest = hashlib.sha256()
+    for path in sorted(p for pattern in STAMPED for p in ROOT.glob(pattern)):
+        digest.update(path.relative_to(ROOT).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()
 
 
 class Job:
@@ -72,7 +86,7 @@ class Job:
 
     @property
     def opened(self) -> dict:
-        return _json(self.folder / "open.json")
+        return read_json(self.folder / "open.json")
 
     def essays(self, name: str) -> pd.DataFrame:
         """The essays of a set that stage 1 kept, in the order of their saved ids."""
@@ -82,7 +96,7 @@ class Job:
         return pd.read_csv(self.folder / file, dtype={"id": str}, encoding="utf-8")
 
 
-def _write(path: Path, write: Callable[[Path], None]) -> None:
+def write_whole(path: Path, write: Callable[[Path], None]) -> None:
     """Under a temporary name first, so that a stop can't leave half a file behind."""
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".part")
@@ -100,16 +114,15 @@ def _stage(job: Job, file: str, rows: int, make: Callable[[], pd.DataFrame]) -> 
     table = make()
     if len(table) != rows:
         raise StopRun(f"{name}: {len(table)} rows were made, {rows} were expected")
-    _write(path, lambda partial: table.to_csv(partial, index=False, encoding="utf-8", lineterminator="\n"))
+    write_whole(path, lambda partial: table.to_csv(partial, index=False, encoding="utf-8", lineterminator="\n"))
     print(f"{name}: {rows} essays, {time.monotonic() - began:.0f} s", flush=True)
 
 
 # Stage 1: open the files and choose the essays.
 
-def _usable_exam(table: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    no_text = table["text"].fillna("").str.strip() == ""
-    bad_mark = ~table["teacher"].between(0, EXAM_TOP) & ~no_text
-    return table[~no_text & ~bad_mark], {"no_text": int(no_text.sum()), "no_mark": int(bad_mark.sum())}
+def _no_fold_count(topics) -> int:
+    known = {same_topic(essay.topic) for essay in load_language()}
+    return sum(same_topic(topic) not in known for topic in topics)
 
 
 def _training_texts(learned_from: tuple[str, ...]) -> dict[str, str]:
@@ -125,14 +138,20 @@ def open_stage(job: Job) -> None:
         print("open: already done", flush=True)
         return
     began, tables = time.monotonic(), job.tables
-    usable = {name: (_usable_exam if name == "csee" else _usable)(tables[name]) for name in SETS}
-    unknown = Counter(t for t in usable["asap"][0]["topic"] if t not in TEST_TOPICS)
+    kept = {name: checks.USABLE[name](tables[name]) for name in SETS}
+    unknown = Counter(t for t in kept["asap"][0]["topic"] if t not in TEST_TOPICS)
     if unknown:
         listed = ", ".join(f"'{topic}' ({count} essays)" for topic, count in sorted(unknown.items(), key=str))
         raise StopRun(f"ASAP 2.0 has essays on a topic without a new-topic model: {listed}")
-    training, opened = _training_texts(job.source.learned_from), {}
     for name in SETS:
-        table, left_out = usable[name]
+        checks.left_out_limit(name, len(tables[name]), kept[name][1])
+    labelled = {"asap": (ASAP_GROUPS, load_overall()), "language": (ELLIPSE_GROUPS, load_language())}
+    without = {name: checks.labels(name, kept[name][0]["groups"], keys, [e.groups for e in essays])
+               for name, (keys, essays) in labelled.items()}
+
+    training, opened = _training_texts(job.source.learned_from), {"stamp": stamp()}
+    for name in SETS:
+        table, left_out = kept[name]
         twice = int(table["id"].duplicated().sum())
         if twice:
             raise StopRun(f"{name}: {twice} ids appear twice")
@@ -141,8 +160,16 @@ def open_stage(job: Job) -> None:
             copies = {a for a, _, _ in near_copies(dict(zip(table["id"], table["text"])), training)}
         ids = sorted(set(table["id"]) - copies)
         counts = {"essays": len(tables[name]), **left_out, "near_copies": len(copies), "scored": len(ids)}
+        if name in without:
+            counts["without_label"] = without[name]
         opened[name] = {"ids": ids, "counts": counts}
-    _write(path, lambda partial: partial.write_text(json.dumps(opened), encoding="utf-8"))
+
+    ids = opened["language"]["ids"]
+    checks.ratings(ids, job.source.ratings(set(ids)))  # here, and not after an hour of marking
+    topics = tables["language"].set_index("id").loc[ids, "topic"]
+    opened["language"]["counts"]["topic_in_no_fold"] = no_fold = _no_fold_count(topics)
+    write_whole(path, lambda partial: partial.write_text(json.dumps(opened), encoding="utf-8"))
+    print(f"language: {no_fold} essays on a topic in no fold", flush=True)
     total = sum(len(opened[name]["ids"]) for name in SETS)
     print(f"open: {total} essays, {time.monotonic() - began:.0f} s", flush=True)
 
@@ -153,7 +180,7 @@ def _mark_site(texts: list[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The 8-bit file, the one that visitors run."""
     from marker.infer import raw_many  # needs onnxruntime
 
-    size = _json(VAR / "runs" / topic_settings()["site_run"] / "recipe.json")["size"]
+    size = read_json(VAR / "runs" / topic_settings()["site_run"] / "recipe.json")["size"]
     marks = raw_many(MODEL_FILE, VAR / "models" / f"ettin-{size}", texts)
     return (np.array([m.probs for m in marks]), np.array([m.language for m in marks]),
             np.array([m.cut for m in marks]))
@@ -166,7 +193,7 @@ def _mark_run(run: str, texts: list[str]) -> tuple[np.ndarray, np.ndarray, np.nd
     return mark_texts(run, texts)
 
 
-def _check_card(gib: float) -> None:
+def check_card(gib: float) -> None:
     """Stop unless a graphics card with this much free memory is there."""
     answer = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
                             capture_output=True, text=True)
@@ -193,7 +220,7 @@ def full_stage(job: Job) -> None:
         table = job.essays(name)
 
         def make():
-            _check_card(4)
+            check_card(4)
             return _marks(table, _mark_run(run, list(table["text"])))
 
         _stage(job, f"full-{name}.csv", len(table), make)
@@ -206,9 +233,9 @@ def new_topic_essays(job: Job) -> dict[str, dict[str, pd.DataFrame]]:
     """
     topics = topic_settings()["topics"]
     by_fold = {settings["fold"]: topic for topic, settings in topics.items()}
-    fold_of = {essay.topic: essay.fold for essay in load_language()}
+    fold_of = {same_topic(essay.topic): essay.fold for essay in load_language()}
     asap, language = job.essays("asap"), job.essays("language")
-    owner = language["topic"].map(lambda t: by_fold[fold_of[t]] if t in fold_of else TEST_TOPICS[0])
+    owner = language["topic"].map(same_topic).map(lambda t: by_fold[fold_of[t]] if t in fold_of else TEST_TOPICS[0])
     return {topic: {"asap": asap[asap["topic"] == topic], "language": language[owner == topic]}
             for topic in TEST_TOPICS}
 
@@ -223,7 +250,7 @@ def new_topic_stage(job: Job) -> None:
             continue
 
         def make():
-            _check_card(4)
+            check_card(4)
             table = pd.concat([part.assign(set=name)[["set", "id", "text"]] for name, part in sets.items()])
             marks = _marks(table, _mark_run(run, list(table["text"])))
             marks.insert(0, "set", table["set"].to_numpy())
@@ -234,7 +261,7 @@ def new_topic_stage(job: Job) -> None:
 
 # Stage 5: the 8B model.
 
-def _check_llm() -> None:
+def check_llm() -> None:
     """The very model and the very example essays that were settled on dev."""
     settings = llm_settings()
     if llm.server_info()["digest"] != settings["digest"]:
@@ -255,8 +282,8 @@ def llm_stage(job: Job) -> None:
     drawn = sorted(draw_in_proportion(cells, size, set(cells)))
 
     def make():
-        _check_llm()
-        _check_card(7)
+        check_llm()
+        check_card(7)
         texts = dict(zip(table["id"], table["text"]))
         marks = _mark_llm({i: texts[i] for i in drawn}, llm_settings()["prompt"], job.folder / "llm.jsonl")
         rows = [{"id": i, "mark": marks[i].mark, **dict(zip(P, marks[i].probs or [math.nan] * len(P)))}
@@ -302,5 +329,9 @@ def raters_stage(job: Job) -> None:
 
 
 def run(job: Job) -> None:
+    if (job.folder / "open.json").is_file() and job.opened.get("stamp") != stamp():
+        folder = job.folder.relative_to(ROOT) if job.folder.is_relative_to(ROOT) else job.folder
+        raise StopRun("the saved marks were made by another version of the code or settings: move "
+                      f"{folder.as_posix()} away and run the same command again")
     for stage in (open_stage, site_stage, full_stage, new_topic_stage, llm_stage, words_stage, raters_stage):
         stage(job)

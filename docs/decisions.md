@@ -457,3 +457,39 @@ Bad inputs (`python -m eval.bad_inputs`, `eval/results/bad_inputs.json`): of the
 over and 4 get a plain mark: 3 of shuffled words and 1 of nonsense. The aim of at least 54 refused or handed over is met
 with the word-order check, which hands over all 5 (see "Text that gets no mark"). With five values 51 were refused, and
 all 9 others got a 1 with a confidence from 0.73 to 0.96, far above the hand-over line of 0.49.
+
+## The final run
+
+One command, `python -m eval.final_run --run`, opens the test files, once. `--rehearse` does the same work on dev essays
+arranged like the test files.
+
+Frozen before it, by their hashes (`python -m eval.freeze`): all Python in `marker/` and `eval/`, the 8-bit model file,
+the site's full model and the five new-topic models with their tokenizer, both settings files, the 8B model's prompt and
+settings, the rubric, the word lists, the speed measurement, the splits and the two training files.
+
+What it does, in order:
+
+1. Checks the hashes, a clean git tree and that no run has been locked, then opens the files.
+2. Checks what is in them and leaves out near-copies of training essays.
+3. Lets the site's model, the full model, the five new-topic models, the 8B model and the word-count marker mark the
+   essays, and reads the raters' scores. Only counts and times are printed.
+4. Works out every measure, then writes the seven results files and the lock file.
+
+What stops it:
+
+- a changed or new frozen file, uncommitted files, or a lock file from an earlier run;
+- a test-file value that the training files don't have: an ASAP 2.0 topic, or a group label;
+- more than 1% of a set without a text or a usable mark, a group label missing on more than 10%, or more than 5% of the
+  language essays without two complete ratings;
+- saved marks made by other code or settings than the present ones;
+- a target without a value, or a hash that changed while the run was going on. Nothing is written then.
+
+Decision: after a fault, the fault may be repaired and the run resumed as long as no results file exists
+(`python -m eval.freeze --after-crash "<reason>"`). Models, settings and splits are never renewed.
+Reason: a wrong reader or measure has to be repairable, and no result has been seen.
+
+The guard can't prevent everything. Someone who deletes the lock and the results files, together with the saved marks,
+can freeze and run again. Git history would show the earlier results if they had been committed.
+
+One slip before the run: a throwaway check script loaded the whole raw-ratings file, test rows included, before keeping
+the practice rows; nothing from the test rows was used, printed or saved.

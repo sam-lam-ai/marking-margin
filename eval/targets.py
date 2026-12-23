@@ -1,7 +1,8 @@
 """The nine published targets (spec 9.6). The keys of all results files are described in eval/results/README.md.
 
 `targets(results)` takes the contents of the other results files and gives one row for each target:
-id, name, bar, value, low, high, met. Bars are compared with unrounded figures.
+id, name, bar, value, low, high, met. Bars are compared with unrounded figures. Targets 2 and 5 also say `of` which
+skill or group the value is.
 """
 
 # Room for binary arithmetic only: 0.70 - 0.65 comes out a hair under 0.05. A real shortfall is far larger.
@@ -26,20 +27,22 @@ def _smd_figure(row: dict) -> dict:
 
 
 def _target_2(language: dict) -> dict:
-    margins = [skill["margin"] for skill in language["skills"].values()]
-    known = [m for m in margins if m["value"] is not None]
-    worst = min(known, key=lambda m: m["value"]) if known else margins[0]
-    met = len(known) == len(margins) and worst["value"] >= -_SLACK
+    margins = {name: skill["margin"] for name, skill in language["skills"].items()}
+    known = [name for name, m in margins.items() if m["value"] is not None]
+    worst = min(known, key=lambda name: margins[name]["value"]) if known else next(iter(margins))
+    met = len(known) == len(margins) and margins[worst]["value"] >= -_SLACK
     return _row("2", "Six language scores: agreement with a single rater minus the raters' agreement, worst score",
-                0.0, worst, met)
+                0.0, margins[worst], met, of=worst)
 
 
 def _target_5(fairness: dict) -> dict:
-    judged = [_smd_figure(row) for row in fairness["overall"]["site_model"] if not row.get("too_small")]
-    known = [figure for figure in judged if figure["value"] is not None]
-    worst = max(known, key=lambda f: abs(f["value"])) if known else {"value": None, "low": None, "high": None}
-    met = bool(judged) and all(_within(figure, 0.10) for figure in judged)
-    return _row("5", "Fair: average difference of the group furthest from the raters", 0.10, worst, met)
+    judged = {f"{row['group']}: {row['value']}": _smd_figure(row)
+              for row in fairness["overall"]["site_model"] if not row.get("too_small")}
+    known = [name for name, figure in judged.items() if figure["value"] is not None]
+    worst = max(known, key=lambda name: abs(judged[name]["value"])) if known else None
+    figure = judged[worst] if worst else {"value": None, "low": None, "high": None}
+    met = bool(judged) and all(_within(f, 0.10) for f in judged.values())
+    return _row("5", "Fair: average difference of the group furthest from the raters", 0.10, figure, met, of=worst)
 
 
 def targets(results: dict) -> list[dict]:

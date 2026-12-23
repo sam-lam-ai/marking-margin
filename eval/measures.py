@@ -188,7 +188,7 @@ def _language(job, site: dict, topics: dict) -> tuple[dict, dict]:
 
 def _speed(site: dict) -> dict:
     """The trained file's time in Chrome with a visible window, for target 7b."""
-    measured = stages._json(RESULTS / "browser_speed.json")["trained"]
+    measured = stages.read_json(RESULTS / "browser_speed.json")["trained"]
     [found] = [entry for entry in measured if entry["headed"]]
     if found["model_sha256"] != site["model"]["sha256"]:
         raise StopRun("browser_speed.json was measured on another model file than web/settings.json names")

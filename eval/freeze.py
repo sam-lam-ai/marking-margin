@@ -37,7 +37,7 @@ def fixed_files() -> list[str]:
             *(f"var/models/ettin-68m/{name}" for name in _TOKENIZER)]
 
 
-def _sha256(name: str) -> str:
+def sha256(name: str) -> str:
     path = ROOT / name
     if not path.is_file():
         raise StopRun(f"missing file: {name}")
@@ -48,7 +48,7 @@ def _sha256(name: str) -> str:
 def hashes() -> dict[str, dict[str, str]]:
     fixed = fixed_files()
     code = sorted(p.relative_to(ROOT).as_posix() for pattern in _CODE for p in ROOT.glob(pattern))
-    return {"code": {name: _sha256(name) for name in code}, "fixed": {name: _sha256(name) for name in fixed}}
+    return {"code": {name: sha256(name) for name in code}, "fixed": {name: sha256(name) for name in fixed}}
 
 
 def _changed(frozen: dict, now: dict) -> list[str]:
@@ -85,11 +85,15 @@ def guard() -> None:
     """What must be true before the locked files are opened."""
     if (ROOT / "eval" / "results" / LOCK).exists():
         raise StopRun("the final run has already been made. It runs once.")
+    check_frozen()
+    check_tree()
+
+
+def check_frozen() -> None:
     frozen, now = _frozen(), hashes()
     changed = _changed(frozen["code"], now["code"]) + _changed(frozen["fixed"], now["fixed"])
     if changed:
         raise StopRun(f"changed since the freeze: {', '.join(changed)}")
-    check_tree()
 
 
 def freeze() -> None:

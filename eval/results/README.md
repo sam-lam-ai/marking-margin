@@ -11,16 +11,17 @@ Words used in the keys:
 - `same`, `within_one`: shares of essays with identical marks, and with marks at most one apart.
 - `site` or "site's model": the 8-bit file that runs in the browser. `new_topics`: each essay marked by a model that
   never saw its topic.
-- `teacher-sent`: an essay that was cut for length or has odd word order. It is always handed over and counts as the
-  least sure.
+- An essay that was cut for length or has odd word order goes to the teacher whatever the model says: it is always
+  handed over and counts as the least sure.
 - `counts`: `essays` in the file, left out (`no_text`, `no_mark`, `near_copies` of a training essay), `scored`, and among
-  the scored ones `would_be_refused`, `cut` and `odd_order`. Essays that the page would refuse are scored like any other.
+  the scored ones `would_be_refused`, `cut`, `odd_order`, and for the two test sets `without_label` (the number of
+  essays without each group label). Essays that the page would refuse are scored like any other.
 
 ## overall.json (site's model, ASAP 2.0 test)
 
 `counts` (also `would_be_refused_english_learners`), `n`, `qwk` and `smd` (figures), `same`, `within_one`, `by_topic`
 (the same keys for each topic), `by_length` (fifths, shortest first: `n`, `shortest` and `longest` in words,
-`average_error`), `full_model` (`qwk` of the full-precision model, `eight_bit_minus_full` figure,
+`average_error`, the mean absolute difference from the human mark), `full_model` (`qwk` of the full-precision model, `eight_bit_minus_full` figure,
 `essays_with_another_mark`).
 
 ## new_topics.json (new-topic marks, ASAP 2.0 test)
@@ -35,7 +36,8 @@ The keys of `overall.json` without `full_model`, and:
 
 ## language.json (six language scores, ELLIPSE test)
 
-`counts` (also `with_two_ratings`, `without_two_ratings`) and `skills`. For each skill: `with_rater_1`, `with_rater_2`,
+`counts` (also `with_two_ratings`, `without_two_ratings`, and `topic_in_no_fold`: essays whose topic no training essay
+had, marked by the first new-topic model) and `skills`. For each skill: `with_rater_1`, `with_rater_2`,
 and as figures `with_single_raters` (their mean), `raters` (the two with each other), `margin` (the first minus the
 second), `with_average_score`, `left_out_with_single_raters` and `left_out_with_average_score`. The figures with single
 raters use only essays with two complete ratings.
@@ -72,5 +74,6 @@ few essays for `n` has `too_small`.
 ## targets.json
 
 The nine targets: `id`, `name`, `bar`, `value`, `low`, `high`, `met`. Bars are compared unrounded. Target 2 shows the
-skill with the smallest margin and needs all six at 0 or more. Target 5 shows the group furthest from the raters. Target
+skill with the smallest margin (named in `of`) and needs all six at 0 or more. Target 5 shows the group furthest from
+the raters (named in `of`). Target
 3 carries `word_count`, the word-count marker's figure on the same essays: show the two together.
