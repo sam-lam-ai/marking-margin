@@ -138,7 +138,8 @@
     "result.go_on": "Go on without them",
     "problem.summary": "Looks like a total or average, not an essay",
     "problem.thousands": "“{cell}” can mean {whole} or {decimal}. Write it without the comma.",
-    "problem.outside_scale": "Outside the scale you typed"
+    "problem.outside_scale": "Outside the scale you typed",
+    "result.blanks": "Essays with 0 from both the teacher and the AI: {n}. If they are blank scripts, leave them out and check again: they make any marker look better."
   },
   "zh": {
     "site.name": "有分寸",
@@ -279,6 +280,7 @@
     "result.go_on": "略過並繼續",
     "problem.summary": "看來是總分或平均分，不是作文",
     "problem.thousands": "「{cell}」可以是 {whole}，也可以是 {decimal}。請刪去逗號。",
-    "problem.outside_scale": "超出你輸入的評分範圍"
+    "problem.outside_scale": "超出你輸入的評分範圍",
+    "result.blanks": "老師和 AI 都給 0 分的作文：{n} 篇。如果是空白卷，請刪去後再檢查，因為它們會令任何 AI 看來更準確。"
   }
 }

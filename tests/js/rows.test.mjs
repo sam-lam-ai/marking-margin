@@ -251,3 +251,32 @@ test("班級 names the group", () => {
 test("no findLastIndex, which older browsers lack", () => {
   assert.doesNotMatch(readFileSync(new URL("../../web/rows.js", import.meta.url), "utf8"), /findLast/);
 });
+
+// Two classes of a "too high" marker, a subtotal under each and a grand total at the end.
+function twoClasses(labels = ["", "", ""]) {
+  const marks = (first) => Array.from({ length: 30 }, (_, i) => [1 + ((first + i) % 6), 1 + ((first + i) % 6) + (i % 2)]);
+  const classes = [marks(0), marks(3)];
+  const line = (label, list) => `${label}\t${list.reduce((s, m) => s + m[0], 0)}\t${list.reduce((s, m) => s + m[1], 0)}`;
+  const essaysOf = (list, first) => list.map(([t, a], i) => `${first + i}\t${t}\t${a}`);
+  const plain = ["id\tteacher\tai", ...essaysOf(classes[0], 1), ...essaysOf(classes[1], 31)].join("\n");
+  const totalled = ["id\tteacher\tai", ...essaysOf(classes[0], 1), line(labels[0], classes[0]),
+    ...essaysOf(classes[1], 31), line(labels[1], classes[1]), line(labels[2], classes.flat())].join("\n");
+  return { plain, totalled };
+}
+
+test("subtotals by class and a grand total don't change the verdict", () => {
+  const judge = (text) => checkMarker(parseRows(text).rows, { lowest: 1, highest: 7 }).verdict;
+  for (const labels of [["", "", ""], ["Total", "", ""], ["", "Total", "Grand total"]]) {
+    const { plain, totalled } = twoClasses(labels);
+    assert.equal(judge(plain), "dont");
+    assert.equal(judge(totalled), "dont", labels.join("/"));
+    assert.deepEqual(why(totalled), [[32, "summary"], [63, "summary"], [64, "summary"]], labels.join("/"));
+  }
+});
+
+test("a subtotal needs ten essays since the last summary line", () => {
+  const block = (n, mark) => essays(n, () => `${mark}\t${mark}`);
+  const sheet = (n) => `teacher\tai\n${block(12, 4)}\nTotal\t48\t48\n${block(n, 3)}\n${3 * n}\t${3 * n}`;
+  assert.deepEqual(why(sheet(10)), [[14, "summary"], [25, "summary"]]);
+  assert.deepEqual(why(sheet(9)), [[14, "summary"]]);
+});

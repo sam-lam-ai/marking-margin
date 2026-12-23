@@ -155,21 +155,43 @@ function fault(cells, width, columns, separator) {
 
 const inLineOrder = (problems) => problems.sort((a, b) => a.line - b.line);
 
-/** Totals without a label: from the tenth line on, both marks are the sums of the marks above. */
+/** The marks of some essays added up. */
+const nothingAdded = () => ({ count: 0, teacher: 0, ai: 0 });
+
+/** Whether both of a line's marks are the sums of at least `fewest` essays. A line of 0 and 0 is never a total. */
+function isTotalOf(row, sums, fewest) {
+  return sums.count >= fewest && Boolean(row.teacher || row.ai)
+    && ["teacher", "ai"].every((key) => Math.abs(sums[key] - row[key]) < 1e-6);
+}
+
+function add(sums, row) {
+  sums.count += 1;
+  sums.teacher += row.teacher;
+  sums.ai += row.ai;
+}
+
+/**
+ * Totals without a label. A line is one when both its marks are the sums of all the essays above it (from the tenth line
+ * on), or of at least ten essays since the last summary line, such as one class of a sheet with a subtotal under each.
+ */
 function withoutTotals(rows, problems, texts) {
   const essays = [];
   const found = [...problems];
-  const sums = { teacher: 0, ai: 0 };
-  const isSum = (row, key) => Math.abs(sums[key] - row[key]) < 1e-6;
-  rows.forEach((row, i) => {
-    if (i >= 9 && (row.teacher || row.ai) && isSum(row, "teacher") && isSum(row, "ai")) {
+  const labelled = problems.filter((problem) => problem.reason === "summary").map((problem) => problem.line);
+  const all = nothingAdded();
+  let section = nothingAdded();
+  let passed = 0; // labelled summary lines above the line in hand
+  for (const row of rows) {
+    for (; passed < labelled.length && labelled[passed] < row.line; passed++) section = nothingAdded();
+    if (isTotalOf(row, all, 9) || isTotalOf(row, section, 10)) {
       found.push({ line: row.line, text: texts.get(row.line), reason: "summary" });
-      return;
+      section = nothingAdded();
+    } else {
+      essays.push(row);
+      add(all, row);
+      add(section, row);
     }
-    essays.push(row);
-    sums.teacher += row.teacher;
-    sums.ai += row.ai;
-  });
+  }
   return { rows: essays, problems: inLineOrder(found) };
 }
 

@@ -571,3 +571,11 @@ Reason: a long list would push the result off the screen.
 
 Decision: the language is carried in the address (`?lang=en` or `?lang=zh`), which wins over the browser's language.
 Reason: the choice has to survive a change of page, and nothing is stored on the device.
+
+Decision: when lines have 0 from both the teacher and the AI, the verdict box says how many and asks for blank scripts to
+be left out. None is left out by the page. The box doesn't say it under "too few essays to judge".
+Reason: blank scripts make any marker look better, but 0 is an ordinary mark on many scales.
+
+Decision: a line is also a total, label or no label, when both its marks are the sums of at least ten essays since the
+last summary line.
+Reason: a sheet with a subtotal under each class and a grand total at the end would otherwise keep the later subtotals.

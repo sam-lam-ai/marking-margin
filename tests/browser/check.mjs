@@ -298,6 +298,24 @@ test("another column can be chosen as the group", { skip }, async () => {
   assert.match(await text("#details"), /By group[\s\S]*Monday/);
 });
 
+test("essays with 0 from both are pointed out with the verdict, and still counted", { skip }, async () => {
+  const marks = (n) => "teacher\tai\n" + lines(n, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n0\t0\n0\t0\n0\t3";
+  const notice = "Essays with 0 from both the teacher and the AI: 2. If they are blank scripts, leave them out and check "
+    + "again: they make any marker look better.";
+  await fresh();
+  await paste(marks(40));
+  assert.ok((await text("#verdict")).includes(notice), await text("#verdict"));
+  assert.match(await text("#verdict"), /Essays used: 43\./);
+  await click("#toggle");
+  assert.ok((await text("#verdict")).includes(
+    "老師和 AI 都給 0 分的作文：2 篇。如果是空白卷，請刪去後再檢查，因為它們會令任何 AI 看來更準確。"));
+  await fresh();
+  await paste(marks(10)); // too few to judge
+  assert.doesNotMatch(await text("#verdict"), /0 from both/);
+  await paste(marks(40).replaceAll("\n0\t0", ""));
+  assert.doesNotMatch(await text("#verdict"), /0 from both/);
+});
+
 test("changing the marks takes the old verdict away", { skip }, async () => {
   await fresh();
   await example();

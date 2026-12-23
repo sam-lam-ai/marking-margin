@@ -170,13 +170,15 @@ function nameList(names) {
   return names.slice(0, NAMED).join(t("list.separator")) + more;
 }
 
-function drawVerdict(found, unread) {
+function drawVerdict(found, unread, blanks) {
   const flagged = found.groups.filter((group) => group.flagged).map((group) => group.name);
   const lines = [
     ...found.reasons.map((reason) => [t(`reason.${reason}`), "reason"]),
     [t("result.from", { n: found.n })],
     ...(unread ? [[t("result.unread", { n: unread }), "warn"]] : []),
     ...(flagged.length ? [[t("result.groups_flagged", { names: nameList(flagged) }), "warn"]] : []),
+    // Only pointed out: 0 is an ordinary mark on many scales.
+    ...(blanks && found.verdict !== "few" ? [[t("result.blanks", { n: blanks }), "warn"]] : []),
     ...(checked.example ? [[t("check.example_note"), "note"]] : []),
     [t("copy.every_result"), "copy"],
     [t("result.never"), "copy"],
@@ -224,7 +226,7 @@ function drawResult(found, typed) {
     hold(t("read.title"), t("result.none"));
   } else {
     const result = checkMarker(rows, scale(rows, typed));
-    drawVerdict(result, problems.length);
+    drawVerdict(result, problems.length, rows.filter((row) => row.teacher === 0 && row.ai === 0).length);
     drawDetails(result);
   }
 }
