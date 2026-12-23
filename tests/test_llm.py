@@ -27,9 +27,10 @@ class Fake(BaseHTTPRequestHandler):
             answer = {"response": "".join(p["token"] for p in places), "logprobs": places, "prompt_eval_count": 900}
         body = json.dumps(answer).encode()
         self.send_response(200)
+        broken = "prompt" in sent and len(self.server.marking()) == self.server.breaks_off
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(body[:len(body) // 2] if broken else body)
 
     def log_message(self, *args):
         pass
@@ -39,6 +40,7 @@ class Fake(BaseHTTPRequestHandler):
 def ollama(monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
     server.requests, server.answers = [], [[token("3")]]
+    server.breaks_off = None  # the number of the question whose answer stops half-way
     server.marking = lambda: [r for r in server.requests if "prompt" in r]
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(llm, "URL", f"http://127.0.0.1:{server.server_port}")
@@ -121,6 +123,14 @@ def test_a_lost_connection_stops_with_a_clear_message(monkeypatch, tmp_path):
     monkeypatch.setattr(llm, "URL", "http://127.0.0.1:9")
     with pytest.raises(llm.OllamaError, match="run the same command again"):
         llm.mark_all({"a": "One essay."}, "rubric", tmp_path / "dev-rubric.jsonl")
+
+
+def test_an_answer_that_breaks_off_keeps_the_saved_ones(ollama, tmp_path):
+    ollama.breaks_off = 2
+    path = tmp_path / "dev-rubric.jsonl"
+    with pytest.raises(llm.OllamaError, match="run the same command again"):
+        llm.mark_all({"a": "One essay.", "b": "Another essay."}, "rubric", path)
+    assert list(llm.saved(path)) == ["a"]
 
 
 def sure(mark):

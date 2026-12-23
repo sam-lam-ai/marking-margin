@@ -270,8 +270,9 @@ The 95% interval of the difference in correlation (typical minus kept, by bootst
 
 ## Yardsticks: the 8B model on dev
 
-Measured with `python -m eval.run_llm` (Ollama 0.40.25; the model's digest, the example ids and every figure are in
-`eval/llm_settings.json`). The answers are saved under `var/llm/`, outside git.
+Measured with `python -m eval.run_llm` (Ollama 0.40.25). `eval/llm_settings.json` holds the model's digest, the example
+ids, both prompts' figures on the 200 essays and the chosen prompt's on all 1,000. Every other figure on this model was
+worked out from the saved answers, which are kept under `var/llm/`, outside git.
 
 Decision: the probabilities are those of the digits 1 to 6 at the first place in the answer where such a digit is written,
 scaled to sum to 1. A saved answer counts as the record: the same request asked again can differ in the third decimal of a
