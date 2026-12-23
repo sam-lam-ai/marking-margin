@@ -20,6 +20,9 @@ def _qwk(human, ai, member) -> float | None:
 def group_rows(human, ai, groups, minimum: int = MIN_GROUP) -> list[dict]:
     """One row for each value of each label in `groups` (one dict of labels for each essay).
 
+    `smd` is the marker's mean minus the raters' mean: above 0 the marker is softer on the group than the raters were,
+    below 0 harder.
+
     A group with fewer than `minimum` essays gets no figures. An essay without a label is in none of its groups.
     """
     human, ai = np.asarray(human, dtype=float), np.asarray(ai, dtype=float)

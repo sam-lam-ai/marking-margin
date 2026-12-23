@@ -1,5 +1,7 @@
 import csv
+import errno
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -149,7 +151,7 @@ def test_a_log_that_lost_a_run_is_noticed():
         start_run("r02", Recipe())
 
 
-def test_a_second_start_waits_for_the_first(tmp_path):
+def test_a_second_start_waits_for_the_first(tmp_path, capsys):
     """Two starts at the same instant must not both read the log before either has written its line."""
     second = threading.Thread(target=start_run, args=("r01", Recipe()), daemon=True)
     with runs.locked(tmp_path / "runs.lock"):
@@ -157,6 +159,7 @@ def test_a_second_start_waits_for_the_first(tmp_path):
         second.join(0.5)
         assert second.is_alive() and not runs.RUNS_CSV.exists()
     second.join(10)
+    assert capsys.readouterr().err.count("waiting") == 1  # said once, however long the wait
     assert [row["name"] for row in logged()] == ["r01"]
 
 
@@ -177,3 +180,19 @@ def test_a_whole_number_is_the_same_setting_as_its_decimal():
     start_run("r01", Recipe(square=0.0))  # as `--set square=0` writes it
     start_run("r01", Recipe(square=0))  # as Python code may
     assert len(logged()) == 1
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the Windows lock")
+def test_a_fault_is_not_taken_for_a_held_lock(monkeypatch, tmp_path):
+    import msvcrt
+
+    faults = [OSError(errno.EINVAL, "a real fault")]  # a second call would succeed, so nothing can hang
+
+    def locking(*args):
+        if faults:
+            raise faults.pop()
+
+    monkeypatch.setattr(msvcrt, "locking", locking)
+    with pytest.raises(OSError, match="a real fault"):
+        with runs.locked(tmp_path / "a.lock"):
+            pass

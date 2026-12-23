@@ -79,7 +79,8 @@ def write_run(name: str, lean: float, fold: int | None, described: dict) -> None
     folder.mkdir(parents=True, exist_ok=True)
     essays = newer_essays()
     table([e.id for e in essays], [e.topic for e in essays], [e.mark for e in essays],
-          [leaning(e.mark, lean) for e in essays]).to_csv(folder / "dev_overall.csv", index=False)
+          [leaning(e.mark, lean + 0.3 * (e.topic == described.get("leave_topic"))) for e in essays]
+          ).to_csv(folder / "dev_overall.csv", index=False)
     language = language_essays()
     raw = {f"raw_{s}": [9.0 - e.scores[0] * 3 if e.fold == fold else e.scores[0] for e in language] for s in SKILLS}
     pd.DataFrame({"id": [e.id for e in language], "topic": [e.topic for e in language], **raw,
@@ -91,6 +92,7 @@ def write_run(name: str, lean: float, fold: int | None, described: dict) -> None
 @pytest.fixture(autouse=True)
 def folders(monkeypatch, tmp_path):
     monkeypatch.setattr(runs, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(runs, "RUNS_CSV", tmp_path / "runs.csv")
     monkeypatch.setattr(newtopics, "MARKS_DIR", tmp_path / "newtopics")
     monkeypatch.setattr(newtopics, "LOOKS_CSV", tmp_path / "looks.csv")
     monkeypatch.setattr(newtopics, "SETTINGS", tmp_path / "settings.json")
@@ -166,9 +168,10 @@ def test_equal_weight_for_each_topic():
 
 def test_cut_essays_count_as_the_least_sure():
     cut = [1, 1, 1] + [0] * 7
-    marks = pd.concat([topic_table(t, 0.8, cut=cut) for t in TEST_TOPICS], ignore_index=True)
+    marks = pd.concat([topic_table(t, 0.8, human=[2] * 3 + [3] * 7, cut=cut) for t in TEST_TOPICS], ignore_index=True)
     found = topic_settings(marks, CUTS, TEST_TOPICS[0])
     assert found["handover_line"] == 0.8 and found["handed_over"] == pytest.approx(0.3)
+    assert found["level"] == pytest.approx(0.8)  # only the cut essays need it, so it shows that they count
 
 
 def test_live_settings_use_all_five_topics():
@@ -246,7 +249,8 @@ def test_settings_file_has_every_key(trained, capsys):
     assert list(made["topics"]) == list(TEST_TOPICS)
     assert made["live"]["level"] == live["level"] and made["live"]["handover_line"] == live["handover_line"]
     assert 0 < made["live"]["handed_over"] <= 1
-    for fold, entry in enumerate(made["topics"].values()):
+    for fold, (topic, entry) in enumerate(made["topics"].items()):
+        assert entry["cuts"] == list(own_cuts(entry["run"], topic)) != list(own_cuts(entry["run"]))
         assert set(entry) == {"run", "fold", "cuts", "level", "handover_line", "handed_over", "stretch"}
         assert entry["fold"] == fold and entry["run"].startswith("nt1-")
         for a, b in entry["stretch"]:  # set without the fold's essays, whose raw marks are garbage
@@ -274,3 +278,40 @@ def test_groups_command(trained, capsys):
     newtopics.main(["groups", "1"])
     rows = json.loads(capsys.readouterr().out)
     assert rows == [{"group": "gender", "value": value, "n": 30, "too_small": True} for value in "FM"]
+
+
+def test_group_labels_follow_the_ids(trained, monkeypatch):
+    look(1, SITE)
+    monkeypatch.setattr(newtopics, "group_rows", lambda human, ai, labels: labels)
+    groups = {e.id: e.groups for e in newer_essays()}
+    assert newtopics._groups(1) == [groups[i] for i in pd.read_csv(newtopics.MARKS_DIR / "look1.csv").id]
+
+
+def test_groups_shows_nothing_for_a_look_that_is_not_in_the_log(trained, capsys):
+    look(1, SITE)
+    newtopics.LOOKS_CSV.unlink()  # as after a stop between writing the marks and writing the line
+    capsys.readouterr()
+    with pytest.raises(ValueError, match="look 1"):
+        newtopics.main(["groups", "1"])
+    assert not capsys.readouterr().out
+
+
+def test_a_run_made_another_way_stops_the_look_before_any_training(trained):
+    write_run("nt1-cowboy", 0.0, 4, {**asdict(Recipe()), "leave_topic": TEST_TOPICS[4], "leave_fold": 4})
+    with pytest.raises(ValueError, match="nt1-cowboy"):
+        look(1, SITE)
+    assert not trained and not newtopics.LOOKS_CSV.exists()
+
+
+def test_a_second_look_needs_another_recipe(trained):
+    look(1, SITE)
+    trained.clear()
+    with pytest.raises(ValueError, match="look 1"):
+        look(2, Recipe(square=0))
+    assert not trained and len(logged()) == 1
+
+
+def test_an_empty_log_of_looks_still_gets_its_header(trained):
+    newtopics.LOOKS_CSV.write_text("", encoding="utf-8")  # a stop while the first line was being written
+    look(1, SITE)
+    assert [line["number"] for line in logged()] == ["1"]

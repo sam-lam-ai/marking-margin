@@ -4,7 +4,9 @@
     python -m marker.newtopics groups 1                 # the same marks, group of students by group
     python -m marker.newtopics settings 1 r06           # write web/settings.json and eval/newtopic_settings.json
 
-Model i never saw TEST_TOPICS[i] or ELLIPSE fold i. Nothing used to judge a topic comes from that topic's own marks.
+Model i never saw TEST_TOPICS[i] or ELLIPSE fold i. Topic i is judged with model i's cut-offs, made without the dev
+essays on topic i, and with a level and line from the other four topics' marks. The models that gave those marks did
+train on topic i.
 """
 import argparse
 import csv
@@ -60,8 +62,11 @@ def _looks() -> dict[int, dict]:
         return {int(row["number"]): row for row in csv.DictReader(file)}
 
 
-def _changed(recipe: Recipe) -> dict:
-    return {key: value for key, value in asdict(recipe).items() if value != getattr(Recipe, key)}
+def _line_of(number: int) -> dict:
+    line = _looks().get(number)
+    if not line:
+        raise ValueError(f"look {number} has not been taken")
+    return line
 
 
 def _marks_file(number: int):
@@ -89,17 +94,31 @@ def _shown(marks: pd.DataFrame, cuts: dict[str, tuple]) -> np.ndarray:
     return np.array([shown_mark(p, cuts[topic]) for p, topic in zip(marks[P].to_numpy(), marks["topic"])])
 
 
+def _five_runs(number: int, recipe: Recipe):
+    """The name, recipe, left-out topic and fold of each of the five models."""
+    for fold, topic in enumerate(TEST_TOPICS):
+        # A teacher must not have seen what its student leaves out, so each model has a teacher of its own.
+        teacher = recipe.teacher and f"{recipe.teacher}-{SLUGS[topic]}"
+        yield run_name(number, topic), replace(recipe, teacher=teacher), topic, fold
+
+
+def _check_runs(number: int, recipe: Recipe) -> None:
+    """Stop before any training, not after four runs, if one of the five was made in another way."""
+    for name, own, topic, fold in _five_runs(number, recipe):
+        path = runs.RUNS / name / "recipe.json"
+        wanted = {**asdict(own), "leave_topic": topic, "leave_fold": fold}
+        if path.exists() and json.loads(path.read_text(encoding="utf-8")) != wanted:
+            raise ValueError(f"run {name!r} was made with another recipe, topic or fold")
+
+
 def _train_and_mark(number: int, recipe: Recipe) -> pd.DataFrame:
     """Train the five models (finished ones are kept) and mark each topic with the model that never saw it."""
     from marker.train import mark_essays, train  # only this needs torch
 
     essays = [essay for essay in load_overall() if essay.kind == "newer"]
     tables = []
-    for fold, topic in enumerate(TEST_TOPICS):
-        name = run_name(number, topic)
-        # A teacher must not have seen what its student leaves out, so each model has a teacher of its own.
-        teacher = recipe.teacher and f"{recipe.teacher}-{SLUGS[topic]}"
-        train(name, replace(recipe, teacher=teacher), topic, fold)
+    for name, own, topic, fold in _five_runs(number, recipe):
+        train(name, own, topic, fold)
         tables.append(mark_essays(name, [essay for essay in essays if essay.topic == topic]))
     return pd.concat(tables, ignore_index=True)
 
@@ -112,11 +131,16 @@ def look(number: int, recipe: Recipe) -> LookReport:
     if not 1 <= number <= LOOK_LIMIT:
         raise LookLimit(f"there are {LOOK_LIMIT} looks, not a look {number}")
     with runs.locked(MARKS_DIR / "looks.lock"):
-        line = _looks().get(number)
-        if line and json.loads(line["recipe"]) != _changed(recipe):
+        looks = _looks()
+        line = looks.get(number)
+        if line and json.loads(line["recipe"]) != recipe.changed():
             raise ValueError(f"look {number} was taken with another recipe: {line['recipe']}")
+        for other, taken in looks.items():
+            if other != number and json.loads(taken["recipe"]) == recipe.changed():
+                raise ValueError(f"look {other} already has this recipe: a second look at it would show nothing new")
         path = _marks_file(number)
         if not line or not path.exists():
+            _check_runs(number, recipe)
             marks = _train_and_mark(number, recipe)
             partial = path.with_suffix(".part")
             marks.to_csv(partial, index=False, encoding="utf-8", lineterminator="\n")
@@ -130,14 +154,15 @@ def look(number: int, recipe: Recipe) -> LookReport:
 def _log_look(number: int, recipe: Recipe) -> None:
     marks = _read_marks(number)
     shown, human, topics = _shown(marks, _cuts(number)), marks["mark"].to_numpy(), marks["topic"].to_numpy()
-    new_file = not LOOKS_CSV.exists()
+    figures = [qwk(human, shown), *(qwk(human[topics == t], shown[topics == t]) for t in TEST_TOPICS)]
+    new_file = not LOOKS_CSV.exists() or not LOOKS_CSV.stat().st_size
     LOOKS_CSV.parent.mkdir(parents=True, exist_ok=True)
     with LOOKS_CSV.open("a", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
         if new_file:
             writer.writerow(["number", "date", "recipe", "overall", *TEST_TOPICS])
-        writer.writerow([number, datetime.now().astimezone().date().isoformat(), json.dumps(_changed(recipe)),
-                         qwk(human, shown), *(qwk(human[topics == t], shown[topics == t]) for t in TEST_TOPICS)])
+        today = datetime.now().astimezone().date().isoformat()
+        writer.writerow([number, today, json.dumps(recipe.changed()), *figures])
 
 
 # Settings.
@@ -182,10 +207,7 @@ def _write_json(path, content: dict) -> None:
 
 def write_settings(number: int, site_run: str) -> None:
     """Write the live page's settings and the five new-topic models' settings, from the marks of one look."""
-    line = _looks().get(number)
-    if not line:
-        raise ValueError(f"look {number} has not been taken")
-    recipe = json.loads(line["recipe"])
+    recipe = json.loads(_line_of(number)["recipe"])
     described = json.loads((runs.RUNS / site_run / "recipe.json").read_text(encoding="utf-8"))
     if described != {**asdict(Recipe(**recipe)), "leave_topic": None, "leave_fold": None}:
         raise ValueError(f"run {site_run!r} is not the recipe of look {number} trained on all topics")
@@ -208,6 +230,7 @@ def write_settings(number: int, site_run: str) -> None:
 
 
 def _groups(number: int) -> list[dict]:
+    _line_of(number)  # no figure may be seen for a look that the log doesn't show
     marks = _read_marks(number)
     labels = {essay.id: essay.groups for essay in load_overall()}
     return group_rows(marks["mark"], _shown(marks, _cuts(number)), [labels[i] for i in marks["id"]])

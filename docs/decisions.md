@@ -344,3 +344,9 @@ the difference between two runs moves by about 0.008 (one standard deviation). O
 
 Decision: two more runs were allowed at this stage and weren't used.
 Reason: the six runs point to no further change, and every choice made on dev makes the dev score flatter the model more.
+
+## New topics
+
+Decision: the range level and the hand-over line that judge a topic come from the other four topics.
+Reason: the models that marked those four had trained on essays about the judged topic, though never on the topic they
+marked.

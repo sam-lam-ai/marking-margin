@@ -5,6 +5,7 @@ Nothing here needs torch, so it also runs where only the test packages are insta
 import csv
 import json
 import os
+import sys
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -42,9 +43,17 @@ class Recipe:
         if self.standards not in ("two_outputs", "older_then_newer"):
             raise ValueError(f"unknown standards: {self.standards!r}")
 
+    def changed(self) -> dict:
+        """The settings that differ from the defaults, as the logs write them."""
+        return {key: value for key, value in asdict(self).items() if value != getattr(Recipe, key)}
+
 
 class RunLimit(Exception):
     pass
+
+
+def _say_waiting(path: Path) -> None:
+    print(f"waiting: another process holds {path.name}", file=sys.stderr, flush=True)
 
 
 @contextmanager
@@ -60,11 +69,15 @@ def locked(path):
             import msvcrt
 
             file.seek(0)
+            waiting = False
             while True:
                 try:
                     msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
                     break
-                except OSError:  # another process holds it
+                except PermissionError:  # another process holds it; any other error is a fault and is raised
+                    if not waiting:
+                        _say_waiting(path)
+                        waiting = True
                     time.sleep(0.1)
             try:
                 yield
@@ -74,13 +87,17 @@ def locked(path):
         else:
             import fcntl
 
-            fcntl.flock(file, fcntl.LOCK_EX)
+            try:
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                _say_waiting(path)
+                fcntl.flock(file, fcntl.LOCK_EX)
             yield
 
 
 def start_run(name: str, recipe: Recipe, leave_topic: str | None = None, leave_fold: int | None = None) -> None:
     """Add a run to the log. A name that is already there adds nothing, but must come with the same recipe."""
-    changed = {key: value for key, value in asdict(recipe).items() if value != getattr(Recipe, key)}
+    changed = recipe.changed()
     described = {"recipe": json.dumps(changed), "leave_topic": leave_topic or "",
                  "leave_fold": "" if leave_fold is None else str(leave_fold)}
     with locked(RUNS.parent / "runs.lock"):
