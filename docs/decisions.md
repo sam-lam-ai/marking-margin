@@ -364,7 +364,7 @@ topic. SMD is the marker's mean minus the raters' mean, divided by the spread of
   0.038).
 - It marks new topics too low, most of all the two that are the only ones of their grade. A model that has not seen the
   topic has then not seen any essay from that grade either.
-- 10 of the 13 student groups with 200 essays or more have an SMD beyond 0.10, all of them on the low side. The cause is
+- 11 of the 13 student groups with 200 essays or more have an SMD beyond 0.10, all of them on the low side. The cause is
   the topics: with each topic's own shift taken out, every group is within 0.06. Group labels were used to measure this,
   and nowhere else.
 
