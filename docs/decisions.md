@@ -347,6 +347,40 @@ Reason: the six runs point to no further change, and every choice made on dev ma
 
 ## New topics
 
+Look 1 (`docs/looks.csv`): with the chosen recipe, five models were trained, each without one topic, and each marked the
+newer training essays on the topic it had never seen. Word count alone is shown for the same essays, also without that
+topic. SMD is the marker's mean minus the raters' mean, divided by the spread of all the human marks.
+
+| Topic | Grade | Essays | qwk | qwk, word count alone | SMD |
+|---|---|---|---|---|---|
+| Driverless cars | 10 | 1,614 | 0.745 | 0.746 | -0.23 |
+| Facial action coding system | 10 | 875 | 0.756 | 0.726 | -0.06 |
+| Exploring Venus | 10 | 1,154 | 0.718 | 0.674 | -0.02 |
+| The Face on Mars | 8 | 511 | 0.635 | 0.655 | -0.42 |
+| "A Cowboy Who Rode the Waves" | 6 | 273 | 0.481 | 0.438 | -0.67 |
+| all | | 4,427 | 0.740 | 0.714 | -0.19 |
+
+- On topics it has never seen, the model is only a little better than counting words: by 0.026 (95% interval 0.013 to
+  0.038).
+- It marks new topics too low, most of all the two that are the only ones of their grade. A model that has not seen the
+  topic has then not seen any essay from that grade either.
+- 10 of the 13 student groups with 200 essays or more have an SMD beyond 0.10, all of them on the low side. The cause is
+  the topics: with each topic's own shift taken out, every group is within 0.06. Group labels were used to measure this,
+  and nowhere else.
+
+Decision: the recipe stays, and the second look was not used.
+Reason: before the look, two bars were fixed: 0.79 on dev and 0.71 on new topics. The recipe passed both, with 0.802 and
+0.740. One general change was then tried for the low marks: training on 13,074 more PERSUADE essays, on eight other topics.
+Before it ran, it was fixed that the change stays only if the dev score falls by no more than 0.005 and the figure on new
+topics rises by at least 0.005. The dev score fell from 0.802 to 0.793, and the mean of the six language scores from 0.689
+to 0.661, so the change was dropped without a second look. Two further runs that had started for that look (`nt2-cars` and
+`nt2-faces`) were never read.
+
 Decision: the range level and the hand-over line that judge a topic come from the other four topics.
-Reason: the models that marked those four had trained on essays about the judged topic, though never on the topic they
-marked.
+Reason: a level set on the judged topic's own essays would look better than it is. One tie remains: the models that marked
+the other four topics had trained on essays about the judged topic, though never on the topic they marked.
+
+With these settings, 91.6% of the ranges in look 1 contain the human mark, and a range covers 2.06 marks on average. The aim
+of 90% is an average over topics: a single topic can be lower, and "A Cowboy Who Rode the Waves" is, with 78.4%. The
+hand-over line gives 30% of the essays back when every topic counts the same, and 24% of all essays, because the largest
+topic is an easy one. The shown mark equals the human mark for 57.0% of all essays and for 64.1% of those not handed over.
