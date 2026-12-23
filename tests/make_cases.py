@@ -15,7 +15,7 @@ import numpy as np
 from marker.config import SEED
 from marker.decode import Settings, average_mark, band, decide, language_scores
 from marker.stats import boot, qwk, same, smd, within
-from marker.textrules import COMMON, RULES, count_words, refusal
+from marker.textrules import COMMON, RULES, count_words, odd_order, refusal
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 STATS_FILE = FIXTURES / "stats_cases.json"
@@ -159,11 +159,6 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
     every_symbol = "{}[]<>=_;" * 2  # beside 950 letters from A to Z and 50 others, so that all letters are counted
     others = padded(950) + " " + "我" * 50 + " "
 
-    def odd(pairs, words, pair="the of"):  # "the zqaa the zqab ..." has no odd pair; each `pair` put in adds one
-        groups = [pair] * pairs + [f"the {rare[n]}" for n in range((words - 2 * pairs) // 2)]
-        spaced = [part for n, group in enumerate(groups) for part in (group, rare[99 - n])]
-        return " ".join(" ".join(spaced).split()[:words])
-
     nine_tenths = " ".join((common * 2)[:300])
     nine_tenths += "a" * (-sum(c.isalpha() for c in nine_tenths) % 9)
     nine_tenths += " " + "我" * (sum(c.isalpha() for c in nine_tenths) // 9)
@@ -179,19 +174,6 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
         ("two symbols in a row count twice", padded(1000) + " == __" * 4 + " ==", "not_english"),
         ("a longer row counts once", padded(1000) + " ___ _____ === =====" * 4 + " ___", None),
         ("letters exactly on the limit", nine_tenths, None),
-        ("one odd pair", odd(1, 60), None),
-        ("two odd pairs in few words", odd(2, 60), "not_english"),
-        ("another odd pair", odd(2, 60, "they is"), "not_english"),
-        ("odd pairs just over the limit", odd(2, 66), "not_english"),
-        ("odd pairs just under the limit", odd(2, 67), None),
-        ("odd pairs exactly on the limit", odd(3, 100), None),
-        ("the same word twice is a slip", odd(3, 60, "the the"), None),
-        ("a number separates two words", odd(3, 60, "the 16 to 24"), None),
-        ("a stop separates two words", odd(3, 60, "A.I. is"), None),
-        ("a comma separates two words", odd(3, 60, "the, of"), None),
-        ("labels pair with nothing", odd(3, 60, "Plan A is World War I and cup A or"), None),
-        ("a line end does not separate", odd(2, 60, "the\r\nof"), "not_english"),
-        ("a non-breaking space does not separate", odd(2, 60, "the\u00a0of"), "not_english"),
         ("runs exactly on the limit", cycle(104), None),
         ("runs just under the limit", cycle(105), "repeated"),
         ("two copies with different apostrophes", straight + "\n\n" + straight.replace("'", "’"), "repeated"),
@@ -199,9 +181,37 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
     ]
 
 
+def order_cases() -> list[tuple[str, str, bool]]:
+    """Texts on either side of the word-order rule: name, text, whether the words are out of order. None is refused."""
+    rare = [f"zq{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(100)]
+
+    def odd(pairs, words, pair="the of"):  # "the zqaa the zqab ..." has no odd pair; each `pair` put in adds one
+        groups = [pair] * pairs + [f"the {rare[n]}" for n in range((words - 2 * pairs) // 2)]
+        spaced = [part for n, group in enumerate(groups) for part in (group, rare[99 - n])]
+        return " ".join(" ".join(spaced).split()[:words])
+
+    return [
+        ("one odd pair", odd(1, 60), False),
+        ("two odd pairs in few words", odd(2, 60), True),
+        ("another odd pair", odd(2, 60, "they is"), True),
+        ("odd pairs just over the limit", odd(2, 66), True),
+        ("odd pairs just under the limit", odd(2, 67), False),
+        ("odd pairs exactly on the limit", odd(3, 100), False),
+        ("the same word twice is a slip", odd(3, 60, "the the"), False),
+        ("a number separates two words", odd(3, 60, "the 16 to 24"), False),
+        ("a stop separates two words", odd(3, 60, "A.I. is"), False),
+        ("a comma separates two words", odd(3, 60, "the, of"), False),
+        ("labels pair with nothing", odd(3, 60, "Plan A is World War I and cup A or"), False),
+        ("a line end does not separate", odd(2, 60, "the\r\nof"), True),
+        ("a non-breaking space does not separate", odd(2, 60, "the\u00a0of"), True),
+        ("no words at all", "123 456 !!!", False),
+    ]
+
+
 def refusal_cases() -> dict:
     def case(name, text):
-        return {"name": name, "text": text, "words": count_words(text), "expected": refusal(text, RULES)}
+        return {"name": name, "text": text, "words": count_words(text), "expected": refusal(text, RULES),
+                "odd": odd_order(text, RULES)}
 
     def read(name):
         return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
@@ -209,7 +219,7 @@ def refusal_cases() -> dict:
     cases = [case(f"{item['kind']} {n}", item["text"]) for n, item in enumerate(read("bad_inputs.json"))]
     cases += [case(f"ordinary {n}", text) for n, text in enumerate(read("ordinary_texts.json"))]
     cases.append(case("sample with odd characters", odd_sample()))
-    cases += [case(name, text) for name, text, _ in edge_cases()]
+    cases += [case(name, text) for name, text, _ in edge_cases() + order_cases()]
     return {"rules": RULES, "cases": cases}
 
 

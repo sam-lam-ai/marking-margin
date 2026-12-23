@@ -1,4 +1,4 @@
-// Which texts get no mark. The twin of marker/textrules.py: change both together.
+// Which texts get no mark, and which have their words out of order. The twin of marker/textrules.py: change both together.
 import commonWords from "./common_words.json" with { type: "json" };
 import oddPairs from "./odd_pairs.json" with { type: "json" };
 
@@ -42,9 +42,16 @@ export function refusal(text, rules) {
   if (words.length < rules.min_words) return "short";
   if (words.filter((word) => COMMON.has(word)).length / words.length < rules.common) return "not_english";
   if ((text.match(SYMBOLS) ?? []).length / letters > rules.symbols) return "not_english";
-  const odd = neighbours(text).filter(([first, second]) => ODD.get(first)?.has(second)).length;
-  if (odd / words.length > rules.odd_pairs) return "not_english";
   const runs = words.slice(4).map((_, i) => words.slice(i, i + 5).join(" "));
   if (new Set(runs).size / runs.length < rules.distinct) return "repeated";
   return null;
+}
+
+/**
+ * Whether the words are out of order, so often that the teacher should mark the essay. It never refuses a text, because
+ * real essays by new learners can look like this.
+ */
+export function oddOrder(text, rules) {
+  const odd = neighbours(text).filter(([first, second]) => ODD.get(first)?.has(second)).length;
+  return odd > 0 && odd / countWords(text) > rules.odd_pairs;
 }

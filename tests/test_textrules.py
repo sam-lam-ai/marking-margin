@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from marker.textrules import COMMON, RULES, count_words, refusal
+from marker.textrules import COMMON, RULES, count_words, odd_order, refusal
 from tests import make_cases
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -38,6 +38,13 @@ def test_limits(name, text, expected):
     assert refusal(text, RULES) == expected
 
 
+@pytest.mark.parametrize("name, text, expected", make_cases.order_cases(), ids=lambda value: str(value)[:40])
+def test_word_order(name, text, expected):
+    assert odd_order(text, RULES) is expected
+    if count_words(text):
+        assert refusal(text, RULES) is None  # odd word order alone never refuses a text
+
+
 def test_lines_to_write_on_do_not_count_as_code():
     worksheet = "Name: ____________  Class: ______  Date: __________\n\n" + ORDINARY[0]
     assert refusal(worksheet, RULES) is None
@@ -68,6 +75,7 @@ def test_ordinary_texts_are_not_refused():
     for text in ORDINARY:
         assert 50 <= count_words(text) <= 300
         assert refusal(text, RULES) is None, text[:60]
+        assert not odd_order(text, RULES), text[:60]
 
 
 @pytest.mark.parametrize("kind, number", [("gibberish", 8), ("chinese", 8), ("other_language", 6), ("code", 8),

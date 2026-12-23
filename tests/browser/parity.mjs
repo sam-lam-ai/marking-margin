@@ -1,4 +1,4 @@
-// Chrome gives exactly the marks that Python gives: 50 dev essays, and one long text of our own, marked by both.
+// Chrome gives exactly the marks that Python gives: 50 dev essays, and two texts of our own, marked by both.
 //   node tests/browser/parity.mjs       writes eval/results/parity.json (counts and differences, no texts)
 // Needs var/export/marker.int8.onnx (python -m marker.export), the datasets and Chrome.
 import assert from "node:assert/strict";
@@ -17,21 +17,23 @@ const MODEL = join(ROOT, "var", "export", "marker.int8.onnx");
 const SITE = join(ROOT, "var", "parity", "site");
 // Decisions are a blunt gauge: a probability can drift a long way before a mark changes.
 const LARGEST_DIFFERENCE = 0.0001;
-const FIELDS = ["mark", "low", "high", "handOver", "bands", "tokens", "cut"];
+const FIELDS = ["mark", "low", "high", "handOver", "bands", "tokens", "cut", "oddOrder"];
 
 const python = (...args) => execFileSync(PYTHON, args, { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
 
 // Runs in the page: ask the worker to mark one text, then decide with the page's own code and settings.
 const JUDGE = `(async () => {
   const { decide, languageScores, band } = await import("./decode.js");
+  const { oddOrder } = await import("./refuse.js");
   const settings = await (await fetch("settings.json")).json();
   await ask({ type: "load", model: settings.model.file, tokenizer: "tokenizer/", maxTokens: settings.max_tokens, threads: 1 });
   window.judge = async (text) => {
     const result = await ask({ type: "mark", id: 0, text });
-    const { mark, low, high, handOver } = decide(result.probs, settings, result.cut);
+    const odd = oddOrder(text, settings.rules);
+    const { mark, low, high, handOver } = decide(result.probs, settings, result.cut || odd);
     const bands = languageScores(result.language, settings.stretch).map((score) => band(score, settings.bands));
     return { probs: result.probs, language: result.language,
-             decision: { mark, low, high, handOver, bands, tokens: result.tokens, cut: result.cut } };
+             decision: { mark, low, high, handOver, bands, tokens: result.tokens, cut: result.cut, oddOrder: odd } };
   };
 })()`;
 
@@ -73,19 +75,21 @@ test("Chrome decides as Python does", { skip, timeout: 1_800_000 }, async () => 
              largest_probability_difference: probability, largest_language_difference: language };
   }
 
+  const own = (at) => ({ tokens: cases.at(at).decision.tokens, ...compare([cases.at(at)], [answers.at(at)]) });
   const result = {
     model_sha256: settings.model.sha256,
-    dev_essays: compare(cases.slice(0, -1), answers.slice(0, -1)),
-    long_text: { tokens: cases.at(-1).decision.tokens, cut: cases.at(-1).decision.cut,
-                 ...compare(cases.slice(-1), answers.slice(-1)) },
+    dev_essays: compare(cases.slice(0, -2), answers.slice(0, -2)),
+    long_text: { cut: cases.at(-2).decision.cut, ...own(-2) },
+    out_of_order_text: { to_teacher: cases.at(-1).decision.handOver, ...own(-1) },
   };
   writeFileSync(join(ROOT, "eval", "results", "parity.json"), JSON.stringify(result, null, 2) + "\n");
   console.log(JSON.stringify(result, null, 2));
 
   assert.equal(result.dev_essays.texts, 50);
   assert.equal(result.long_text.cut, true);
-  assert.equal(result.dev_essays.differing + result.long_text.differing, 0, "Chrome and Python decide differently");
-  for (const part of [result.dev_essays, result.long_text]) {
+  assert.equal(result.out_of_order_text.to_teacher, true);
+  for (const part of [result.dev_essays, result.long_text, result.out_of_order_text]) {
+    assert.equal(part.differing, 0, "Chrome and Python decide differently");
     assert.ok(part.largest_probability_difference <= LARGEST_DIFFERENCE, "Chrome and Python give other probabilities");
   }
 });

@@ -12,6 +12,7 @@ from marker.config import ROOT, SEED, SIZE, VAR
 from marker.data import draw_in_proportion, load_overall
 from marker.decode import Settings, band, decide, language_scores
 from marker.infer import raw_many
+from marker.textrules import odd_order, refusal
 from tests.make_token_cases import long_essay
 
 ESSAYS = 50
@@ -29,20 +30,26 @@ def main() -> None:
     dev = {essay.id: essay for essay in load_overall() if essay.split == "dev"}
     cells = {i: (essay.topic, essay.mark) for i, essay in dev.items()}
     chosen = sorted(draw_in_proportion(cells, ESSAYS, set(cells)))
-    # One text of our own as well, long enough to be cut: hardly any essay of the 50 is.
-    names, texts = chosen + ["long"], [dev[i].text for i in chosen] + [long_essay()]
+    # Two texts of our own as well: one long enough to be cut, as hardly any essay of the 50 is, and one of shuffled words
+    # that the word-order rule sends to the teacher.
+    bad = json.loads((ROOT / "tests" / "fixtures" / "bad_inputs.json").read_text(encoding="utf-8"))
+    shuffled = next(item["text"] for item in bad if item["kind"] == "shuffled"
+                    and refusal(item["text"], live["rules"]) is None and odd_order(item["text"], live["rules"]))
+    names = chosen + ["long", "out of order"]
+    texts = [dev[i].text for i in chosen] + [long_essay(), shuffled]
 
     cases = []
     for name, text, raw in zip(names, texts, raw_many(model, VAR / "models" / f"ettin-{SIZE}", texts)):
-        decision = decide(raw.probs, settings, raw.cut)
+        odd = odd_order(text, live["rules"])
+        decision = decide(raw.probs, settings, raw.cut or odd)
         bands = [band(score, settings.bands) for score in language_scores(raw.language, settings.stretch)]
         cases.append({"id": name, "text": text, "probs": raw.probs, "language": raw.language,
                       "decision": {"mark": decision.mark, "low": decision.low, "high": decision.high,
                                    "handOver": decision.hand_over, "bands": bands, "tokens": raw.tokens,
-                                   "cut": raw.cut}})
+                                   "cut": raw.cut, "oddOrder": odd}})
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(cases), encoding="utf-8")
-    print(f"{len(chosen)} dev essays and one long text")
+    print(f"{len(chosen)} dev essays and two texts of our own")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 {
   "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
   "texts": 60,
-  "refused": 56,
-  "handed_over": 0,
+  "refused": 51,
+  "handed_over": 5,
   "plain_mark": 4,
   "kinds": {
     "gibberish": {
@@ -31,8 +31,8 @@
       "plain_mark": 0
     },
     "shuffled": {
-      "refused": 5,
-      "handed_over": 0,
+      "refused": 0,
+      "handed_over": 5,
       "plain_mark": 3
     },
     "list": {
@@ -62,12 +62,16 @@
     "asap": {
       "essays": 16307,
       "refused": 6,
-      "share": 0.0003679401484025265
+      "share_refused": 0.0003679401484025265,
+      "to_teacher_for_word_order": 0,
+      "share_to_teacher_for_word_order": 0.0
     },
     "ellipse": {
       "essays": 3520,
-      "refused": 8,
-      "share": 0.0022727272727272726
+      "refused": 4,
+      "share_refused": 0.0011363636363636363,
+      "to_teacher_for_word_order": 4,
+      "share_to_teacher_for_word_order": 0.0011363636363636363
     }
   }
 }

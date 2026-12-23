@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable
 
 from marker.config import RESULTS, ROOT, SIZE, VAR
-from marker.textrules import refusal
+from marker.textrules import odd_order, refusal
 
 CASES = ROOT / "tests" / "fixtures" / "bad_inputs.json"
 NOTE = "These 60 texts helped to set the rules, so this count is not an independent test."
@@ -31,14 +31,16 @@ def judge(cases: list[dict], rules: dict, hand_over: Callable[[list[str]], list[
 
 
 def refused_essays(rules: dict) -> dict[str, dict]:
-    """The other side of the rules: real essays of the fit split that they would turn away."""
+    """The other side of the rules: real essays of the fit split that are refused, or go to the teacher for word order."""
     from marker.data import load_language, load_overall
 
     shares = {}
     for source, essays in (("asap", load_overall()), ("ellipse", load_language())):
         texts = [essay.text for essay in essays if essay.split == "fit"]
-        refused = sum(refusal(text, rules) is not None for text in texts)
-        shares[source] = {"essays": len(texts), "refused": refused, "share": refused / len(texts)}
+        read = [text for text in texts if refusal(text, rules) is None]
+        refused, odd = len(texts) - len(read), sum(odd_order(text, rules) for text in read)
+        shares[source] = {"essays": len(texts), "refused": refused, "share_refused": refused / len(texts),
+                          "to_teacher_for_word_order": odd, "share_to_teacher_for_word_order": odd / len(texts)}
     return shares
 
 
@@ -52,7 +54,8 @@ def main() -> None:
 
     def hand_over(texts: list[str]) -> list[bool]:
         marks = raw_many(VAR / "export" / "marker.int8.onnx", VAR / "models" / f"ettin-{SIZE}", texts)
-        return [decide(mark.probs, settings, mark.cut).hand_over for mark in marks]
+        return [decide(mark.probs, settings, mark.cut or odd_order(text, live["rules"])).hand_over
+                for text, mark in zip(texts, marks)]
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))
     kinds = judge(cases, live["rules"], hand_over)

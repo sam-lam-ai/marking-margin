@@ -76,7 +76,9 @@ def mark_range(p, shown: int, level: float) -> tuple[int, int]:
 
 
 def decide(p, settings: Settings, cut: bool = False) -> Decision:
-    """`cut` says that only the start of the essay was read, which always sends it to the teacher."""
+    """`cut` sends the essay to the teacher whatever the model says: only its start was read, or its words are out of
+    order.
+    """
     mark = shown_mark(p, settings.cuts)
     low, high = mark_range(p, mark, settings.level)
     confidence = float(p[mark - 1])

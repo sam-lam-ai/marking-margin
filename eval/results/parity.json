@@ -10,14 +10,15 @@
       "handOver": 0,
       "bands": 0,
       "tokens": 0,
-      "cut": 0
+      "cut": 0,
+      "oddOrder": 0
     },
     "largest_probability_difference": 0.0000015795230865478516,
     "largest_language_difference": 0.00000667572021484375
   },
   "long_text": {
-    "tokens": 3279,
     "cut": true,
+    "tokens": 3279,
     "texts": 1,
     "differing": 0,
     "differences": {
@@ -27,9 +28,28 @@
       "handOver": 0,
       "bands": 0,
       "tokens": 0,
-      "cut": 0
+      "cut": 0,
+      "oddOrder": 0
     },
     "largest_probability_difference": 8.940696716308594e-8,
     "largest_language_difference": 0.0000011920928955078125
+  },
+  "out_of_order_text": {
+    "to_teacher": true,
+    "tokens": 64,
+    "texts": 1,
+    "differing": 0,
+    "differences": {
+      "mark": 0,
+      "low": 0,
+      "high": 0,
+      "handOver": 0,
+      "bands": 0,
+      "tokens": 0,
+      "cut": 0,
+      "oddOrder": 0
+    },
+    "largest_probability_difference": 1.1920928955078125e-7,
+    "largest_language_difference": 0.0000017881393432617188
   }
 }
