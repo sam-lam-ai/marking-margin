@@ -9,17 +9,29 @@ const NAMES = {
   id: [/\b(id|essay|no|(student|candidate|script) number)\b/i, /編號|學號/],
   group: [/\b(group|class)\b/i, /組別|班別|班級/],
 };
-// A cell that is nothing but one of these words names a line of totals or averages. These can't mean anything else.
+// A cell that is nothing but one of these words names a line of totals or averages. A word for the class or the school
+// may stand in front, and "mark" or "score" behind.
+const FRONT = ["class", "overall", "grand", "year", "form", "grade", "school", "group", "set"];
+const FRONT_ZH = ["全班", "全級", "全校", "全組", "本班", "本組", "各班", "班", "整體"];
+const englishLabel = (words) => new RegExp(`^(?:(?:${FRONT.join("|")}) )*(?:${words.join("|")})(?: (?:mark|score)s?)?$`);
+const chineseLabel = (words) => new RegExp(`^(?:${FRONT_ZH.join("|")})?(?:${words.join("|")})$`);
+
+// These can't mean anything else.
+const COUNTED = ["students", "essays", "scripts", "papers", "candidates", "pupils", "entries"];
 const ONLY_SUMMARY = [
-  new RegExp("^(?:(?:class|overall|grand) )*(?:(?:sub[- ]?)?totals?|median|s ?d|std ?dev|standard deviation|full marks?|"
-    + "out of|pass rate|passes|(?:number|no) of students|count)(?: (?:mark|score)s?)?$"),
-  /^(?:全班|全級|本班|班|整體)?(?:總分|總計|合計|小計|中位數|標準差|滿分|及格率|及格人數|人數|學生人數)$/,
+  englishLabel(["totals?", "sub[- ]?totals?", "median", "variance", "s ?d", "st ?dev", "std ?dev", "st deviation",
+    "std deviation", "standard dev", "standard deviation", "full marks?", "out of", "pass rate", "passes", "count",
+    `(?:number|no) of (?:${COUNTED.join("|")})`]),
+  chineseLabel(["總分", "總計", "合計", "小計", "中位數", "標準差", "滿分", "及格率", "及格人數", "應考人數", "考生人數",
+    "學生人數", "人數", "篇數"]),
 ];
 // These can also be a level, a remark or a name, so they name a summary only on a few lines without an essay number.
 const MAYBE_SUMMARY = [
-  /^(?:(?:class|overall|grand) )*(?:average|avg|mean|highest|lowest|max(?:imum)?|min(?:imum)?|sum)(?: (?:mark|score)s?)?$/,
-  /^(?:全班|全級|本班|班|整體)?(?:平均分?|最高分?|最低分?)$/,
+  englishLabel(["average", "avg", "ave", "mean", "highest", "lowest", "max(?:imum)?", "min(?:imum)?", "sum"]),
+  chineseLabel(["平均", "平均分", "平均數", "平均分數", "最高", "最高分", "最高分數", "最低", "最低分", "最低分數"]),
 ];
+// "Class A" and "A class" are one class by its letter.
+const BY_LETTER = new RegExp(`\\b(${FRONT.join("|")}) [a-z]\\b|\\b[a-z] (class)\\b`);
 const LABEL_SHARE = 0.1;
 // These are also people's and groups' names, so they count only at the foot of a table.
 const ALSO_NAMES = ["max", "min", "sum"];
@@ -125,7 +137,7 @@ function labelIn(cell) {
     .replace(/[a-z0-9.\-]*\d[a-z0-9.\-]*/g, " ") // words that hold a digit, such as a class
     .replace(/\./g, "")
     .replace(/[:：/\s]+/g, " ")
-    .replace(/\bclass [a-z]\b|\b[a-z] class\b/, "class") // one class by its letter
+    .replace(BY_LETTER, "$1$2")
     .replace(/(^| )[a-z甲乙丙丁戊] ?班/, "$1班")
     .trim();
   const chinese = (word.match(/[一-鿿]+/g) ?? []).join("");

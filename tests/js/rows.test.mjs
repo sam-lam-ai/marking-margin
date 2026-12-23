@@ -306,3 +306,28 @@ test("more names for the column of essay numbers", () => {
   }
   assert.equal(parseRows("Teacher\tAI\tNumber of words\n5\t4\t17").columns.id, null);
 });
+
+test("more ways to write a standard deviation, a head count or an average", () => {
+  const counted = ["students", "essays", "scripts", "papers", "candidates", "pupils", "entries"];
+  const only = ["Stdev", "STDEV", "Std Dev", "St Dev", "St. dev.", "Std. deviation", "St. Deviation", "Standard dev", "Variance",
+    ...counted.map((word) => `Number of ${word}`), ...counted.map((word) => `No. of ${word}`), "應考人數", "考生人數", "篇數"];
+  for (const label of only) {
+    // A label that can only be a summary counts even next to an essay number.
+    assert.deepEqual(why(`id\tteacher\tai\tremark\n${numbered(20)}\n21\t4\t4\t${label}`), [[22, "summary"]], label);
+  }
+  const front = ["Year", "Form", "Grade", "School", "Group", "Set"].flatMap((word) => [`${word} average`, `${word} total`]);
+  const maybe = ["Ave", "Ave.", "平均數", "平均分數", "最高分數", "最低分數", "Group B total", "全校平均", "全組平均", "本組平均", "各班平均"];
+  for (const label of [...front, ...maybe]) {
+    assert.deepEqual(why(`id\tteacher\tai\n${numbered(20)}\n${label}\t4\t4`), [[22, "summary"]], label);
+  }
+  for (const label of ["Ave", "平均數", "平均分數", "最高分數", "最低分數"]) {
+    assert.deepEqual(why(`id\tteacher\tai\tremark\n${numbered(20)}\n21\t4\t4\t${label}`), [], label);
+  }
+});
+
+test("a group called after its year or form is not a summary", () => {
+  for (const group of ["Grade 8", "Form 3", "Year 10", "Set B", "School", "全校"]) {
+    const found = parseRows(`teacher\tai\tgroup\n4\t4\t${group}\n${essays(20, () => "4\t4\tA")}`);
+    assert.deepEqual([found.rows.length, found.problems, found.rows[0].group], [21, [], group], group);
+  }
+});

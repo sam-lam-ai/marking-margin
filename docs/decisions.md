@@ -563,7 +563,7 @@ Reason: a summary inside the range, such as an average or a pass count, has only
 a pupil can carry the second kind of word.
 
 What is still not caught: a line of averages or standard deviations inside the range, without a label or with one that
-isn't listed (such as "Stdev"), counts as an essay. An average moves the figures a little. A standard deviation can move
+isn't on the page's lists, counts as an essay. An average moves the figures a little. A standard deviation can move
 the verdict: it lies far below the marks and is alike in both columns, so it reads as agreement. In simulations of 200
 schools with 30 essays and a marker at the limit (agreement 0.70), an unlabelled line of averages and one of standard
 deviations raised the share of "can serve as a second opinion" from 9% to 28% with marks from 0 to 100, and from 6.5% to
