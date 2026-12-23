@@ -1,12 +1,15 @@
 import csv
 import json
+import subprocess
+import sys
+import threading
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from marker import runs
-from marker.config import RUN_LIMIT, SKILLS
+from marker.config import ROOT, RUN_LIMIT, SKILLS
 from marker.runs import Recipe, RunLimit, dev_score, start_run
 
 
@@ -144,3 +147,33 @@ def test_a_log_that_lost_a_run_is_noticed():
     runs.RUNS_CSV.write_text(",".join(runs.COLUMNS) + "\n", encoding="utf-8")  # what `git checkout` leaves
     with pytest.raises(ValueError, match="r01"):
         start_run("r02", Recipe())
+
+
+def test_a_second_start_waits_for_the_first(tmp_path):
+    """Two starts at the same instant must not both read the log before either has written its line."""
+    second = threading.Thread(target=start_run, args=("r01", Recipe()), daemon=True)
+    with runs.locked(tmp_path / "runs.lock"):
+        second.start()
+        second.join(0.5)
+        assert second.is_alive() and not runs.RUNS_CSV.exists()
+    second.join(10)
+    assert [row["name"] for row in logged()] == ["r01"]
+
+
+def test_a_killed_process_leaves_no_lock_behind(tmp_path):
+    lock = tmp_path / "runs.lock"
+    holder = subprocess.Popen(
+        [sys.executable, "-c", "import sys, time; from marker.runs import locked\n"
+                               "with locked(sys.argv[1]):\n    print('held', flush=True); time.sleep(60)", str(lock)],
+        cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    assert holder.stdout.readline().strip() == "held"
+    holder.kill()
+    holder.wait()
+    start_run("r01", Recipe())
+    assert len(logged()) == 1
+
+
+def test_a_whole_number_is_the_same_setting_as_its_decimal():
+    start_run("r01", Recipe(square=0.0))  # as `--set square=0` writes it
+    start_run("r01", Recipe(square=0))  # as Python code may
+    assert len(logged()) == 1

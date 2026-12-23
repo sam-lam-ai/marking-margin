@@ -8,8 +8,8 @@ import pytest
 torch = pytest.importorskip("torch")
 pytest.importorskip("transformers")
 
-from marker import runs, train  # noqa: E402
-from marker.config import SKILLS  # noqa: E402
+from marker import newtopics, runs, train  # noqa: E402
+from marker.config import SKILLS, TEST_TOPICS  # noqa: E402
 from marker.data import Essay, LanguageEssay  # noqa: E402
 from marker.model import EssayMarker  # noqa: E402
 from marker.runs import Recipe  # noqa: E402
@@ -406,3 +406,40 @@ def test_a_teacher_that_saw_the_left_out_fold_is_refused():
 def test_halves_are_drawn_within_topic_and_mark():
     first = runs.halves([("Venus", 1)] * 4 + [("Venus", 2)] * 6 + [("Mars", 1)] * 3)
     assert (first[:4].sum(), first[4:10].sum()) == (2, 3) and first[10:].sum() in (1, 2)
+
+
+def test_mark_essays_gives_a_finished_run_s_marks_for_any_essays():
+    folder = train.train("r01", Recipe(**{**QUICK, "epochs": 1}), leave_topic="Venus")
+    wanted = [e for e in overall_essays() if e.kind == "newer" and e.topic == "Venus"]  # fit and dev
+    marks = train.mark_essays("r01", wanted)
+    assert list(marks) == ["id", "topic", "mark", "p1", "p2", "p3", "p4", "p5", "p6", "cut"]
+    assert list(marks.id) == [e.id for e in wanted] and list(marks.mark) == [e.mark for e in wanted]
+    dev = pd.read_csv(folder / "dev_overall.csv").set_index("id")
+    both = marks.set_index("id").loc[[i for i in marks.id if i in dev.index]]
+    assert len(both)
+    for column in ("p1", "p4", "p6"):
+        assert both[column].tolist() == pytest.approx(dev.loc[both.index, column].tolist(), abs=1e-5)
+
+
+def test_a_look_takes_runs_trained_from_the_command_line(monkeypatch, tmp_path, capsys):
+    """`look` with the real training and marking: a run already finished under its name is used as it is."""
+    essays = [Essay(f"t{k}-{i}", text(100 * k + i, 1 + i % 6), topic, "newer", 1 + i % 6, {}, "dev" if i < 6 else "fit")
+              for k, topic in enumerate(TEST_TOPICS) for i in range(12)]
+    language = [LanguageEssay(f"l{i}", text(i, i % 5), f"language topic {i % 5}", (1.0 + i % 5,) * len(SKILLS), {},
+                              "dev" if i >= 5 else "fit", i % 5) for i in range(15)]
+    monkeypatch.setattr(train, "load_overall", lambda extra=False: essays)
+    monkeypatch.setattr(train, "load_language", lambda: language)
+    monkeypatch.setattr(newtopics, "load_overall", lambda: essays)
+    monkeypatch.setattr(newtopics, "MARKS_DIR", tmp_path / "newtopics")
+    monkeypatch.setattr(newtopics, "LOOKS_CSV", tmp_path / "looks.csv")
+
+    settings = ["square=0", "epochs=1", "batch=4"]
+    train.main(["nt1-cars", "--set", *settings, "--leave-topic", TEST_TOPICS[0], "--leave-fold", "0"])
+    before = (runs.RUNS / "nt1-cars" / "log.jsonl").read_bytes()
+    capsys.readouterr()
+    newtopics.main(["look", "1", "--set", *settings])
+
+    assert set(json.loads(capsys.readouterr().out)["by_topic"]) == set(TEST_TOPICS)
+    assert (runs.RUNS / "nt1-cars" / "log.jsonl").read_bytes() == before  # not trained again
+    assert len(runs.RUNS_CSV.read_text(encoding="utf-8").splitlines()) == 6  # the header and five runs
+    assert len(pd.read_csv(tmp_path / "newtopics" / "look1.csv")) == len(essays)

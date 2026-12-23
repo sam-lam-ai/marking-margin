@@ -212,16 +212,20 @@ def _softmax(logits: np.ndarray) -> np.ndarray:
     return torch.from_numpy(logits).softmax(-1).numpy()
 
 
+def _overall_table(model, tokenizer, essays: list[Essay], limit: int, device) -> pd.DataFrame:
+    """One row for each essay: the human mark, the probabilities on the newer standard, and whether it was cut."""
+    encoded = [encode(tokenizer, e.text, MAX_TOKENS) for e in essays]
+    p = _softmax(_predict(model, [e.ids for e in encoded], tokenizer.pad_token_id, limit, device)["newer"])
+    return pd.DataFrame({"id": [e.id for e in essays], "topic": [e.topic for e in essays],
+                         "mark": [e.mark for e in essays], **{f"p{m}": p[:, k] for k, m in enumerate(MARKS)},
+                         "cut": [int(e.cut) for e in encoded]})
+
+
 def _dev_tables(model, tokenizer, overall: list[Essay], language: list[LanguageEssay], limit: int,
                 device) -> tuple[pd.DataFrame, pd.DataFrame]:
     """The model's marks for all dev essays, the left-out ones included."""
-    overall = [e for e in overall if e.split == "dev"]
+    marks = _overall_table(model, tokenizer, [e for e in overall if e.split == "dev"], limit, device)
     language = [e for e in language if e.split == "dev"]
-    encoded = [encode(tokenizer, e.text, MAX_TOKENS) for e in overall]
-    p = _softmax(_predict(model, [e.ids for e in encoded], tokenizer.pad_token_id, limit, device)["newer"])
-    marks = pd.DataFrame({"id": [e.id for e in overall], "topic": [e.topic for e in overall],
-                          "mark": [e.mark for e in overall], **{f"p{m}": p[:, k] for k, m in enumerate(MARKS)},
-                          "cut": [int(e.cut) for e in encoded]})
     sequences = [encode(tokenizer, e.text, MAX_TOKENS).ids for e in language]
     raw = _predict(model, sequences, tokenizer.pad_token_id, limit, device)["language"]
     scores = pd.DataFrame({"id": [e.id for e in language], "topic": [e.topic for e in language],
@@ -277,6 +281,13 @@ def _load(name: str) -> tuple[EssayMarker, object, dict]:
 def load_run(name: str) -> EssayMarker:
     """The model of a finished run."""
     return _load(name)[0]
+
+
+def mark_essays(name: str, essays: list[Essay]) -> pd.DataFrame:
+    """A finished run's marks for any overall essays, in full precision."""
+    model, tokenizer, described = _load(name)
+    device = _device()
+    return _overall_table(model.to(device), tokenizer, essays, part_limit(described["size"]), device)
 
 
 # A teacher.
@@ -417,7 +428,7 @@ def train(name: str, recipe: Recipe, leave_topic: str | None = None, leave_fold:
     return folder
 
 
-def _settings(pairs: list[str]) -> dict:
+def read_settings(pairs: list[str]) -> dict:
     """--set field=value, each value read as the kind of the field's default."""
     defaults = {field.name: field.default for field in fields(Recipe)}
     settings = {}
@@ -443,7 +454,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--leave-fold", type=int)
     args = parser.parse_args(argv)
     try:
-        recipe = Recipe(**_settings(args.set))
+        recipe = Recipe(**read_settings(args.set))
     except ValueError as error:
         parser.error(str(error))
     train(args.name, recipe, args.leave_topic, args.leave_fold)

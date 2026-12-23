@@ -4,8 +4,12 @@ Nothing here needs torch, so it also runs where only the test packages are insta
 """
 import csv
 import json
+import os
+import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Literal
 
 import numpy as np
@@ -43,33 +47,67 @@ class RunLimit(Exception):
     pass
 
 
+@contextmanager
+def locked(path):
+    """Only one process at a time gets past here; the others wait.
+
+    The lock belongs to the operating system, which lets go by itself when a process dies, so none is ever left behind.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("ab") as file:  # closing it lets go of the lock
+        if os.name == "nt":
+            import msvcrt
+
+            file.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:  # another process holds it
+                    time.sleep(0.1)
+            try:
+                yield
+            finally:
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(file, fcntl.LOCK_EX)
+            yield
+
+
 def start_run(name: str, recipe: Recipe, leave_topic: str | None = None, leave_fold: int | None = None) -> None:
     """Add a run to the log. A name that is already there adds nothing, but must come with the same recipe."""
     changed = {key: value for key, value in asdict(recipe).items() if value != getattr(Recipe, key)}
     described = {"recipe": json.dumps(changed), "leave_topic": leave_topic or "",
                  "leave_fold": "" if leave_fold is None else str(leave_fold)}
-    rows = []
-    if RUNS_CSV.exists():
-        with RUNS_CSV.open(encoding="utf-8", newline="") as file:
-            rows = list(csv.DictReader(file))
-    for row in rows:
-        if row["name"] == name:
-            if any(row[key] != value for key, value in described.items()):
-                raise ValueError(f"run {name!r} is in the log with another recipe: give this one a new name")
-            return
-    lost = {path.parent.name for path in RUNS.glob("*/recipe.json")} - {row["name"] for row in rows} - {name}
-    if lost:
-        raise ValueError(f"{RUNS_CSV.name} has lost the lines of {sorted(lost)}: put them back first")
-    if len(rows) >= RUN_LIMIT:
-        raise RunLimit(f"all {RUN_LIMIT} training runs are used")
-    RUNS_CSV.parent.mkdir(parents=True, exist_ok=True)
-    new_file = not RUNS_CSV.exists() or not RUNS_CSV.stat().st_size
-    with RUNS_CSV.open("a", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, COLUMNS, lineterminator="\n")
-        if new_file:
-            writer.writeheader()
-        writer.writerow({"number": len(rows) + 1, "name": name,
-                         "started": datetime.now().astimezone().isoformat(timespec="minutes"), **described})
+    with locked(RUNS.parent / "runs.lock"):
+        rows = []
+        if RUNS_CSV.exists():
+            with RUNS_CSV.open(encoding="utf-8", newline="") as file:
+                rows = list(csv.DictReader(file))
+        for row in rows:
+            if row["name"] == name:
+                # The recipe is compared as values, not as text: 0 and 0.0 are the same setting.
+                logged = {**row, "recipe": json.loads(row["recipe"])}
+                if any(logged[key] != value for key, value in {**described, "recipe": changed}.items()):
+                    raise ValueError(f"run {name!r} is in the log with another recipe: give this one a new name")
+                return
+        lost = {path.parent.name for path in RUNS.glob("*/recipe.json")} - {row["name"] for row in rows} - {name}
+        if lost:
+            raise ValueError(f"{RUNS_CSV.name} has lost the lines of {sorted(lost)}: put them back first")
+        if len(rows) >= RUN_LIMIT:
+            raise RunLimit(f"all {RUN_LIMIT} training runs are used")
+        RUNS_CSV.parent.mkdir(parents=True, exist_ok=True)
+        new_file = not RUNS_CSV.exists() or not RUNS_CSV.stat().st_size
+        with RUNS_CSV.open("a", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, COLUMNS, lineterminator="\n")
+            if new_file:
+                writer.writeheader()
+            writer.writerow({"number": len(rows) + 1, "name": name,
+                             "started": datetime.now().astimezone().isoformat(timespec="minutes"), **described})
 
 
 # The dev score.
@@ -92,7 +130,7 @@ def halves(cells: list) -> np.ndarray:
     return first
 
 
-def _dev_file(name: str, file: str) -> pd.DataFrame:
+def dev_file(name: str, file: str) -> pd.DataFrame:
     # Sorted by id, so that the halves depend on the essays and not on the order of the rows.
     table = pd.read_csv(RUNS / name / file, dtype={"id": str, "topic": str}, encoding="utf-8")
     return table.sort_values("id", ignore_index=True)
@@ -103,7 +141,7 @@ def dev_score(name: str) -> DevScore:
 
     So no essay is scored with a setting that it helped to choose.
     """
-    marks = _dev_file(name, "dev_overall.csv")
+    marks = dev_file(name, "dev_overall.csv")
     p = marks[[f"p{mark}" for mark in MARKS]].to_numpy()
     averages = np.array([average_mark(row) for row in p])
     human, topics = marks["mark"].to_numpy(), marks["topic"].to_numpy()
@@ -115,7 +153,7 @@ def dev_score(name: str) -> DevScore:
         overall.append(qwk(human[judge], shown[judge]))
     by_topic = {topic: qwk(human[topics == topic], shown[topics == topic]) for topic in sorted(set(topics))}
 
-    table = _dev_file(name, "dev_language.csv")
+    table = dev_file(name, "dev_language.csv")
     raw = table[[f"raw_{skill}" for skill in SKILLS]].to_numpy()
     human = table[[f"human_{skill}" for skill in SKILLS]].to_numpy()
     first = halves(list(table["topic"]))
