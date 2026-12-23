@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from eval.school import school_curve
+from eval.school import _scale, school_curve
 
 
 def simulated(noise: float, essays: int = 600):
@@ -32,11 +32,21 @@ def test_school_curve():
     assert row["qwk"] > row["words_qwk"]  # word count says nothing about these made-up marks
 
 
-def test_the_line_never_slopes_down():
-    ai, teacher, words, topic = simulated(noise=1.0)
-    for row in school_curve(-ai, teacher, words, topic, sizes=(50,), repeats=20):
-        # A marker that ranks backwards gets a flat line, which agrees no better than chance.
-        assert row["qwk"] == pytest.approx(0.0, abs=1e-9)
+def test_the_line_keeps_the_teachers_mean_and_spread():
+    ai, teacher, _, _ = simulated(noise=3.0, essays=40)
+    a, b = _scale(ai, teacher)
+    assert (a + b * ai).mean() == pytest.approx(teacher.mean())
+    assert (a + b * ai).std() == pytest.approx(teacher.std())
+    assert b > 0
+
+
+def test_drawn_essays_without_any_spread():
+    ai, teacher, words, topic = simulated(noise=1.0, essays=100)
+    assert _scale(np.full(10, 3.0), teacher[:10]) == (teacher[:10].mean(), 0.0)
+    assert _scale(ai[:10], np.full(10, 12.0)) == pytest.approx((12.0, 0.0))
+    for marks, given in ((np.full(100, 3.0), teacher), (ai, np.full(100, 12.0))):
+        rows_of = rows(school_curve(marks, given, words, topic, sizes=(20,), repeats=5), "all")[20]
+        assert rows_of["held"] is not None and rows_of["range_half_width"] is not None
 
 
 def test_a_topic_too_small_for_a_size_is_said_to_be():

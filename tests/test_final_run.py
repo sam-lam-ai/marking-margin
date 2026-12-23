@@ -93,8 +93,13 @@ def test_results_without_a_lock_do_not_block_a_resume(project):
     freeze.guard()
 
 
-def test_no_new_freeze_once_a_run_has_started(project):
-    put(project, "var/final/open.json", "{}")
+@pytest.mark.parametrize("name", ["var/final/started.json", "var/final/open.json", "var/final-old/started.json",
+                                  "var/final/"])
+def test_no_new_freeze_once_the_test_files_may_have_been_opened(project, name):
+    if name.endswith("/"):
+        (project / name).mkdir(parents=True)
+    else:
+        put(project, name, "{}")
     with pytest.raises(StopRun, match="--after-crash"):
         freeze.freeze()
 
@@ -112,7 +117,8 @@ def test_refreeze_after_crash(project):
     assert after["fixed"] == before["fixed"]
     assert after["after_crash"][0]["reason"] == "a wrong column name"
     assert after["after_crash"][0]["files"] == ["marker/decode.py"]
-    assert "a wrong column name" in (project / "docs" / "decisions.md").read_text(encoding="utf-8")
+    written = (project / "docs" / "decisions.md").read_text(encoding="utf-8")
+    assert "a wrong column name" in written and "no results file existed" in written
 
 
 @pytest.mark.parametrize("name", ["web/settings.json", "var/runs/r1/model.pt", "data/splits.csv"])
@@ -127,6 +133,14 @@ def test_refreeze_never_renews_a_model_or_setting(project, name):
 def test_refreeze_is_refused_once_a_results_file_exists(project):
     put(project, "eval/results/targets.json", "{}")
     with pytest.raises(StopRun, match="targets.json"):
+        freeze.after_crash("fix")
+
+
+@pytest.mark.parametrize("folder", ["var/final", "var/final-old"])
+def test_refreeze_is_refused_after_results_were_written_once(project, folder):
+    """Also when the results files have been deleted or renamed since."""
+    put(project, f"{folder}/results_written", "")
+    with pytest.raises(StopRun, match="written once"):
         freeze.after_crash("fix")
 
 

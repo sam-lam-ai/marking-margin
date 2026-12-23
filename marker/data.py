@@ -129,8 +129,11 @@ def language_table(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def same_topic(topic: str) -> str:
-    """A topic's name, without the capitals and outer spaces that files may differ in."""
-    return topic.strip().lower()
+    """A topic's name, without the capitals and outer spaces that files may differ in.
+
+    A blank one is read as a number (NaN); it becomes "nan", a topic that no training essay has.
+    """
+    return str(topic).strip().lower()
 
 
 # Splitting.

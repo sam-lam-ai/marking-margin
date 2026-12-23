@@ -458,10 +458,41 @@ over and 4 get a plain mark: 3 of shuffled words and 1 of nonsense. The aim of a
 with the word-order check, which hands over all 5 (see "Text that gets no mark"). With five values 51 were refused, and
 all 9 others got a 1 with a confidence from 0.73 to 0.96, far above the hand-over line of 0.49.
 
+## The nine targets
+
+Fixed in the project's design before the first training run, and written down here before the final run. Judged once, on
+the test files. Near-copies of training essays are left out first. Every other essay counts, also one that the page would
+refuse. "New-topic marks" come from the model that never saw the essay's topic.
+
+| # | Measure | Met if |
+|---|---|---|
+| 1 | qwk of the site's model, all ASAP 2.0 test essays together | 0.78 or more |
+| 2 | For each of six skills, ELLIPSE test essays with two complete ratings: the model's mean qwk with the two raters, minus the raters' qwk with each other | 0 or more for all six |
+| 3 | As 1, with new-topic marks | 0.70 or more |
+| 4 | On 600 of these essays: qwk of the new-topic marks minus that of the 8B model's version that does better on the same 600 | the 95% interval is above 0 |
+| 5 | Site's model: SMD of every group with 200 essays or more | within 0.10 for every group, whatever its interval |
+| 6a | New-topic marks: ranges that hold the human mark, all essays together | 88% or more |
+| 6b | New-topic marks: share of identical marks without the least sure 30% (over all topics together), minus the share among all | 5 points or more |
+| 7a | qwk of the 8-bit file minus that of the full model, same cut-offs | within 0.01 |
+| 7b | Median time for a 400-word essay in Chrome, visible window, measured before the run | 5.0 s or less |
+
+Known before the run: targets 1 and 3 count all essays together. That gives a higher figure than the mean of the five
+topics' own figures, because the largest topics are the easier ones and the topics differ in how high their marks are. On
+dev, target 1's figure is 0.81 together and 0.77 as a mean; on look 1, target 3's is 0.74 and 0.67. The means would miss
+both bars, so the results show each topic beside the total. Target 6a is an average too: in look 1 the lowest topic had
+78.4%. On dev target 5 was missed: -0.12 for English learners.
+
 ## The final run
 
-One command, `python -m eval.final_run --run`, opens the test files, once. `--rehearse` does the same work on dev essays
-arranged like the test files.
+One command, `python -m eval.final_run --run`, opens the test files, once, for their essays and marks. Before it,
+`--columns` opened them too, for the column names only. `--rehearse` does the same work on dev essays arranged like the
+test files.
+
+Two essays are near-copies if they share at least half of the shorter one's 8-word sequences. Both test sets are compared
+with all training essays, fit and dev.
+
+The bands shown for the six language scores (cut at 2.25, 3.25 and 3.75) were fixed by hand. The test essays are public,
+so the encoder and the 8B model may have met them in pretraining.
 
 Frozen before it, by their hashes (`python -m eval.freeze`): all Python in `marker/` and `eval/`, the 8-bit model file,
 the site's full model and the five new-topic models with their tokenizer, both settings files, the 8B model's prompt and
@@ -469,7 +500,8 @@ settings, the rubric, the word lists, the speed measurement, the splits and the 
 
 What it does, in order:
 
-1. Checks the hashes, a clean git tree and that no run has been locked, then opens the files.
+1. Checks the hashes, a clean git tree and that no run has been locked, compares the SHA-256 of the files it is about to
+   open with `data/checksums.json`, notes its start in `var/final/`, then opens the files.
 2. Checks what is in them and leaves out near-copies of training essays.
 3. Lets the site's model, the full model, the five new-topic models, the 8B model and the word-count marker mark the
    essays, and reads the raters' scores. Only counts and times are printed.
@@ -478,18 +510,22 @@ What it does, in order:
 What stops it:
 
 - a changed or new frozen file, uncommitted files, or a lock file from an earlier run;
+- a raw file whose SHA-256 is not the recorded one;
 - a test-file value that the training files don't have: an ASAP 2.0 topic, or a group label;
 - more than 1% of a set without a text or a usable mark, a group label missing on more than 10%, or more than 5% of the
   language essays without two complete ratings;
+- an id that appears twice in a set, or more than 1% of a test set as near-copies of training essays;
 - saved marks made by other code or settings than the present ones;
 - a target without a value, or a hash that changed while the run was going on. Nothing is written then.
 
-Decision: after a fault, the fault may be repaired and the run resumed as long as no results file exists
-(`python -m eval.freeze --after-crash "<reason>"`). Models, settings and splits are never renewed.
-Reason: a wrong reader or measure has to be repairable, and no result has been seen.
+Decision: from the moment the test files are opened, only `python -m eval.freeze --after-crash "<reason>"` renews the
+freeze. It renews the hashes of code after a fault, so that the run can be resumed; models, settings and splits are never
+renewed. It is refused once a results file has been written, also if the file has since been deleted.
+Reason: a wrong reader or measure has to be repairable while no result has been seen, and only then.
 
-The guard can't prevent everything. Someone who deletes the lock and the results files, together with the saved marks,
-can freeze and run again. Git history would show the earlier results if they had been committed.
+The guard stops a second run by mistake, not one on purpose. Whoever deletes the saved marks with the results, or edits
+`eval/freeze.json`, can change the code or the settings and run again. The test files can also be opened outside this
+command: their passwords are public. Git history shows an earlier result only if it was committed.
 
 One slip before the run: a throwaway check script loaded the whole raw-ratings file, test rows included, before keeping
 the practice rows; nothing from the test rows was used, printed or saved.

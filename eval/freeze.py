@@ -3,14 +3,15 @@
     python -m eval.freeze                                 # writes eval/freeze.json: path -> sha256
     python -m eval.freeze --after-crash "what was fixed"  # renews the hashes of code files only
 
-"code" may be fixed after a crash, as long as no result has been seen. "fixed" (models, settings, cut-offs, rules, the
-splits and the training files) never changes.
+"code" may be fixed after a crash, as long as no results file has been written. "fixed" (models, settings, cut-offs,
+rules, the splits and the training files) never changes.
 """
 import argparse
 import hashlib
 import json
 import subprocess
 from datetime import datetime
+from pathlib import Path
 
 from marker.config import ROOT
 
@@ -19,6 +20,8 @@ RESULT_FILES = ("overall.json", "new_topics.json", "language.json", "fairness.js
                 "targets.json")
 LOCK = "final.lock.json"
 STAGES = "var/final"  # where the real run keeps its marks
+STARTED = "started.json"  # written there before a test file is opened
+WRITTEN = "results_written"  # written there just before the first results file
 _CODE = ("marker/*.py", "eval/*.py")
 _TOKENIZER = ("config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json")
 
@@ -69,6 +72,11 @@ def _results_present() -> list[str]:
     return [name for name in (*RESULT_FILES, LOCK) if (ROOT / "eval" / "results" / name).exists()]
 
 
+def _run_folders() -> list[Path]:
+    """The real run's folder, and any that was moved aside under a name that still starts the same way."""
+    return list((ROOT / "var").glob("final*"))
+
+
 def check_tree() -> None:
     """Everything committed, so that the lock file's commit says what ran. The results themselves don't count: a stop
     while they were being written must not block the resume.
@@ -97,8 +105,7 @@ def check_frozen() -> None:
 
 
 def freeze() -> None:
-    stages = ROOT / STAGES
-    if _results_present() or (stages.is_dir() and any(stages.iterdir())):
+    if _results_present() or _run_folders():
         raise StopRun('the final run has started: only python -m eval.freeze --after-crash "reason" may follow')
     _write({**hashes(), "date": datetime.now().astimezone().isoformat(timespec="minutes"), "after_crash": []})
 
@@ -107,6 +114,8 @@ def after_crash(reason: str) -> None:
     present = _results_present()
     if present:
         raise StopRun(f"results exist ({', '.join(present)}): nothing may change now")
+    if any((folder / WRITTEN).exists() for folder in _run_folders()):
+        raise StopRun("results have been written once: nothing may change now, also without the results files")
     if not reason.strip():
         raise StopRun("say what was fixed")
     frozen, now = _frozen(), hashes()
@@ -119,7 +128,7 @@ def after_crash(reason: str) -> None:
     _write({**frozen, "code": now["code"], "after_crash": log})
     with (ROOT / "docs" / "decisions.md").open("a", encoding="utf-8", newline="\n") as file:
         file.write(f"\n## A fault in the final run, {date[:10]}\n\n"
-                   "Decision: fix the fault and resume the run; no result had been seen. "
+                   "Decision: fix the fault and resume the run; no results file existed. "
                    f"Changed: {', '.join(files)}.\n"
                    f"Reason: {reason.strip()}\n")
 

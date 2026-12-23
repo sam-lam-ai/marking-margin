@@ -99,19 +99,26 @@ def _on_battery() -> bool:
     return answer.stdout.strip() == "Offline"
 
 
-def preflight(files: tuple[str, ...]) -> None:
-    """Fail for a plain reason now, and not hours later."""
+def preflight(files: tuple[str, ...]) -> dict[str, str]:
+    """Fail for a plain reason now, and not hours later. Returns the files' SHA-256, checked before one is opened."""
     paths = {key: ROOT / FILES[key].target for key in files}
     missing = [key for key, path in paths.items()
                if not path.is_file() or FILES[key].size not in (None, path.stat().st_size)]
     if missing:
         raise StopRun(f"not downloaded or incomplete: {', '.join(missing)} (python -m marker.download)")
+    recorded = json.loads((ROOT / "data" / "checksums.json").read_text(encoding="utf-8"))
+    checked = {key: freeze.sha256(FILES[key].target) for key in files}
+    other = [key for key in files if checked[key] != recorded[key]]
+    if other:
+        raise StopRun(f"not the file that data/checksums.json records: {', '.join(other)} "
+                      "(delete it, then python -m marker.download)")
     if os.name == "nt" and _on_battery():
         raise StopRun("the laptop runs on battery: plug it in, then run the same command again")
     if freeze.sha256("var/export/marker.int8.onnx") != stages.site_settings()["model"]["sha256"]:
         raise StopRun("var/export/marker.int8.onnx is not the model file that web/settings.json names")
     stages.check_card(4)
     stages.check_llm()
+    return checked
 
 
 @contextmanager
@@ -149,20 +156,26 @@ def quietly(run, folder: Path) -> None:
 
 # Writing.
 
-def write_results(folder: Path, results: dict) -> None:
-    """All seven are turned into text before the first is written."""
+def write_results(folder: Path, results: dict, marks: Path) -> None:
+    """All seven are turned into text before the first is written. `marks` keeps a note that they were."""
     texts = {name: json.dumps(results[name.removesuffix(".json")], indent=2, ensure_ascii=False, allow_nan=False) + "\n"
              for name in freeze.RESULT_FILES}
+    # From here on --after-crash is refused, also if the results files are deleted afterwards.
+    stages.write_whole(marks / freeze.WRITTEN, lambda partial: partial.write_text("", encoding="utf-8"))
     for name, text in texts.items():
         stages.write_whole(folder / name, lambda partial: partial.write_text(text, encoding="utf-8", newline="\n"))
 
 
-def start_of_run() -> dict:
-    """What the lock file says about the start. Noted then, because hours may pass before it is written."""
+def note_start(marks: Path, files: dict[str, str]) -> dict:
+    """Write down that the files are about to be opened, and by which commit. From then on only --after-crash may
+    renew the freeze. Returns what the lock file says about the start.
+    """
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
-    return {"commit": commit.stdout.strip(),
-            "ollama_version": {"run": llm.server_info()["ollama_version"],
-                               "dev": stages.llm_settings()["ollama_version"]}}
+    started = {"commit": commit.stdout.strip(), "date": datetime.now().astimezone().isoformat(timespec="seconds"),
+               "files": files}
+    stages.write_whole(marks / freeze.STARTED,
+                       lambda partial: partial.write_text(json.dumps(started), encoding="utf-8"))
+    return started
 
 
 def lock_content(job: stages.Job, started: dict) -> dict:
@@ -170,12 +183,16 @@ def lock_content(job: stages.Job, started: dict) -> dict:
     return {**started, "date": datetime.now().astimezone().isoformat(timespec="seconds"),
             "essays": {name: opened[name]["counts"] for name in stages.SETS},
             "packages": {name: metadata.version(name) for name in PACKAGES},
+            "ollama_version": {"run": stages.read_json(job.folder / stages.OLLAMA_VERSIONS),
+                               "dev": stages.llm_settings()["ollama_version"]},
             "llm_digest": stages.llm_settings()["digest"]}
 
 
-def make(job: stages.Job, results_dir: Path, recheck=lambda: None) -> None:
-    """`recheck` compares the frozen hashes once more, in case a file changed while the stages ran."""
-    started = start_of_run()
+def make(job: stages.Job, results_dir: Path, files: dict[str, str], recheck=lambda: None) -> None:
+    """`files` are the checked SHA-256 of the files to be opened. `recheck` compares the frozen hashes once more, in
+    case a file changed while the stages ran.
+    """
+    started = note_start(job.folder, files)
     stages.run(job)
     results = measures.build(job)
     empty = [row["id"] for row in results["targets"] if row["value"] is None]
@@ -184,7 +201,7 @@ def make(job: stages.Job, results_dir: Path, recheck=lambda: None) -> None:
     # Worked out before anything is written: results without a lock could be neither locked nor fixed.
     lock = json.dumps(lock_content(job, started), indent=2) + "\n"
     recheck()
-    write_results(results_dir, results)
+    write_results(results_dir, results, job.folder)
     stages.write_whole(results_dir / freeze.LOCK,
                        lambda partial: partial.write_text(lock, encoding="utf-8", newline="\n"))
     print(f"written: the seven results files and {freeze.LOCK}")
@@ -197,15 +214,15 @@ def _columns() -> None:
 
 def _rehearse() -> None:
     with awake():
-        preflight(NEEDED)
-        make(stages.Job(REHEARSAL / "marks", rehearsal_source()), REHEARSAL / "results")
+        files = preflight(NEEDED)
+        make(stages.Job(REHEARSAL / "marks", rehearsal_source()), REHEARSAL / "results", files)
 
 
 def _final() -> None:
     freeze.guard()
     with awake():
-        preflight((*NEEDED, ASAP_TEST[0], ELLIPSE_TEST[0]))
-        make(stages.Job(ROOT / freeze.STAGES, final_source()), RESULTS, recheck=freeze.check_frozen)
+        files = preflight((*NEEDED, ASAP_TEST[0], ELLIPSE_TEST[0]))
+        make(stages.Job(ROOT / freeze.STAGES, final_source()), RESULTS, files, recheck=freeze.check_frozen)
 
 
 def main(argv: list[str] | None = None) -> None:

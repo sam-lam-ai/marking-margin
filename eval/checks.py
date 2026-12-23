@@ -8,13 +8,20 @@ from collections import Counter
 import pandas as pd
 
 from eval.freeze import StopRun
-from eval.school import TOP
+from marker.config import TOP
 from marker.data import usable
 
 MOST_LEFT_OUT = 0.01  # no usable text or mark; in the training files there is none
 MOST_WITHOUT_LABEL = 0.10  # at most 2.3% of the newer training essays lack one
 MOST_WITHOUT_RATINGS = 0.05  # 0.4% of the training essays lack two complete ratings
+MOST_NEAR_COPIES = 0.01  # about 0.1% of the newer training essays have a copy among the others
+NEXT = 'repair the reader or the limit, run python -m eval.freeze --after-crash "what was fixed", commit, run again'
 _SHOWN, _LENGTH = 5, 40  # a value that sits in the wrong column must not print at length
+
+
+def stop(found: str) -> StopRun:
+    """A reason to stop before anything is marked. It ends with what to do."""
+    return StopRun(f"{found}. To go on: {NEXT}.")
 
 
 def _usable_exam(table: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
@@ -36,8 +43,14 @@ USABLE = {"asap": usable, "language": _usable_language, "csee": _usable_exam}
 def left_out_limit(name: str, essays: int, lost: dict[str, int]) -> None:
     count = lost["no_text"] + lost["no_mark"]
     if count > MOST_LEFT_OUT * essays:
-        raise StopRun(f"{name}: {count} of {essays} essays lack a text or a usable mark "
-                      f"(limit {MOST_LEFT_OUT:.0%})")
+        raise stop(f"{name}: {count} of {essays} essays lack a text or a usable mark (limit {MOST_LEFT_OUT:.0%})")
+
+
+def near_copy_limit(name: str, essays: int, copies: int) -> None:
+    """Many copies would mean that the file holds training essays."""
+    if copies > MOST_NEAR_COPIES * essays:
+        raise stop(f"{name}: {copies} of {essays} essays are near-copies of training essays "
+                   f"(limit {MOST_NEAR_COPIES:.0%})")
 
 
 def labels(name: str, groups, keys, training: list[dict]) -> dict[str, int]:
@@ -49,14 +62,13 @@ def labels(name: str, groups, keys, training: list[dict]) -> dict[str, int]:
         new = sorted(set(seen) - {labels.get(key) for labels in training})
         if new:
             listed = ", ".join(f"the value '{value[:_LENGTH]}' on {seen[value]} essays" for value in new[:_SHOWN])
-            raise StopRun(f"{name}: label {key} has {listed}, which the training file lacks")
+            raise stop(f"{name}: label {key} has {listed}, which the training file lacks")
         if without[key] > MOST_WITHOUT_LABEL * len(groups):
-            raise StopRun(f"{name}: label {key} is missing on {without[key]} essays "
-                          f"(limit {MOST_WITHOUT_LABEL:.0%})")
+            raise stop(f"{name}: label {key} is missing on {without[key]} essays (limit {MOST_WITHOUT_LABEL:.0%})")
     return without
 
 
 def ratings(ids: list[str], found: dict) -> None:
     lacking = sum(i not in found for i in ids)
     if lacking > MOST_WITHOUT_RATINGS * len(ids):
-        raise StopRun(f"language: {lacking} essays lack two complete ratings (limit {MOST_WITHOUT_RATINGS:.0%})")
+        raise stop(f"language: {lacking} essays lack two complete ratings (limit {MOST_WITHOUT_RATINGS:.0%})")

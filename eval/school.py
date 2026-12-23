@@ -1,24 +1,25 @@
 """How many essays must a school mark before the marker's marks can be read on its own scale? (spec 9.4)
 
-For each exam topic: draw n essays, fit teacher = a + b * (the marker's average mark), and judge the line on the rest.
+For each exam topic: draw n essays, turn the marker's average mark into the teachers' scale with a line a + b * x that
+gives it the teachers' mean and spread on the drawn ones (as for the six language scores), and judge it on the rest.
 The same is done with log(number of words), as a yardstick that sees only length.
 """
 import math
 
 import numpy as np
 
-from marker.config import COVERAGE, SEED
+from marker.calibrate import tune_stretch
+from marker.config import COVERAGE, SEED, TOP
 from marker.stats import qwk
 
 SIZES = (20, 50, 100, 200)
-TOP = 20  # the teachers' scale runs from 0 to 20
 
 
-def _line(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
-    """Least squares (a, b), with b never below 0: a higher mark from the marker must not mean a lower one."""
-    variance = x.var()
-    b = max(0.0, float(((x - x.mean()) * (y - y.mean())).mean() / variance)) if variance else 0.0
-    return float(y.mean()) - b * float(x.mean()), b
+def _scale(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
+    """(a, b) that give a + b * x the mean and the spread of y. Without any spread in x there is nothing to spread out:
+    every essay then gets the mean of y.
+    """
+    return tune_stretch(x, y) if np.ptp(x) else (float(y.mean()), 0.0)
 
 
 def _half_points(values: np.ndarray) -> np.ndarray:
@@ -29,13 +30,13 @@ def _one_draw(x: np.ndarray, teacher: np.ndarray, order: np.ndarray, n: int) -> 
     """(qwk, share held, half width of the range) on the essays that were not drawn."""
     drawn, rest = order[:n], order[n:]
 
-    a, b = _line(x[drawn], teacher[drawn])
+    a, b = _scale(x[drawn], teacher[drawn])
     agreement = qwk(teacher[rest], _half_points(a + b * x[rest]))
 
     # Ranges: half of the drawn essays fit a line, and the other half show how far off it is. The predictions are not
     # rounded here, because rounding made the ranges too wide in a trial.
     fit, check = drawn[:n // 2], drawn[n // 2:]
-    a, b = _line(x[fit], teacher[fit])
+    a, b = _scale(x[fit], teacher[fit])
     errors = np.sort(np.abs(teacher[check] - (a + b * x[check])))
     k = math.ceil(COVERAGE * (len(check) + 1))  # the k-th smallest error gives the width (conformal prediction)
     width = errors[k - 1] if k <= len(errors) else TOP

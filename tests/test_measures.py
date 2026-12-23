@@ -9,9 +9,10 @@ import pandas as pd
 import pytest
 from sklearn.metrics import cohen_kappa_score
 
-from eval import final_run, measures, stages
+from eval import figures, final_run, measures, stages
 from marker.config import ROOT, SKILLS, TEST_TOPICS
-from marker.textrules import odd_order, refusal
+from marker.textrules import RULES, odd_order, refusal
+from tests import make_cases
 from tests.madeup import TRAINING_LANGUAGE, ratings, source, stand_ins, tables
 
 P = [f"p{mark}" for mark in range(1, 7)]
@@ -154,6 +155,39 @@ def test_figures_by_topic_group_and_share_handed_over(run):
         assert row["handed_over"] == pytest.approx(second.over[member].mean())
         held = (second.low <= second.human) & (second.human <= second.high)
         assert row["ranges_held"] == pytest.approx(held[member].mean())
+
+
+def test_left_out_language_scores_use_each_models_own_stretch(run):
+    job, results = run
+    ids, given = job.opened["language"]["ids"], tables()["language"].set_index("id")["scores"]
+    for k, skill in enumerate(SKILLS):
+        ai = {}
+        for own in settings("eval/newtopic_settings.json")["topics"].values():
+            part = pd.read_csv(job.folder / f"newtopic-{own['run']}.csv")
+            part, (a, b) = part[part["set"] == "language"], own["stretch"][k]
+            ai |= dict(zip(part.id, np.clip(np.floor(2 * (a + b * part[f"raw_{skill}"]) + 0.5) / 2, 1, 5)))
+        expected = kappa([given[i][k] for i in ids], [ai[i] for i in ids], 0.5)
+        assert results["language"]["skills"][skill]["left_out_with_average_score"]["value"] == pytest.approx(expected)
+
+
+def test_the_word_count_beside_target_3_is_the_one_for_new_topics(run):
+    job, results = run
+    words = pd.read_csv(job.folder / "words.csv").set_index("id").loc[job.opened["asap"]["ids"]]
+    human = tables()["asap"].set_index("id").loc[words.index, "mark"]
+    assert not (words["known"] == words["left_out"]).all()
+    assert results["targets"][2]["word_count"] == pytest.approx(kappa(human, words["left_out"]))
+
+
+def test_an_essay_with_odd_word_order_goes_to_the_teacher():
+    odd = next(text for _, text, expected in make_cases.order_cases() if expected)
+    flags = figures.text_flags(pd.DataFrame({"text": [odd]}), [0], RULES)
+    assert list(flags.odd) == [True] and list(flags.teacher) == [True]
+
+
+def test_the_error_by_length_has_no_sign():
+    """Marks too high and too low by one are errors of 1, not of 0."""
+    rows = measures._by_length(np.arange(10), np.full(10, 3.0), np.array([2.0, 4.0] * 5))
+    assert [row["average_error"] for row in rows] == [1.0] * 5
 
 
 # No leak.

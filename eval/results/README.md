@@ -1,6 +1,10 @@
 # Results files
 
-The files in this folder hold unrounded numbers. A "figure" is `{"value", "low", "high"}`: the number and its 95%
+The final run writes seven results files and a lock file. The other files were made before it: `eight_bit.json`,
+`parity.json`, `bad_inputs.json`, `browser_speed.json` and `raters_train.json`. `eight_bit.json` holds figures on 1,000
+dev essays, not on test essays, with cut-offs tuned on the same essays.
+
+The results files hold unrounded numbers. A "figure" is `{"value", "low", "high"}`: the number and its 95%
 interval (bootstrap over essays, 2,000 resamples, seed 7). `value` is null when it could not be worked out.
 
 Words used in the keys:
@@ -14,8 +18,9 @@ Words used in the keys:
 - An essay that was cut for length or has odd word order goes to the teacher whatever the model says: it is always
   handed over and counts as the least sure.
 - `counts`: `essays` in the file, left out (`no_text`, `no_mark`, `near_copies` of a training essay), `scored`, and among
-  the scored ones `would_be_refused`, `cut`, `odd_order`, and for the two test sets `without_label` (the number of
-  essays without each group label). Essays that the page would refuse are scored like any other.
+  the scored ones `would_be_refused`, `cut`, `odd_order`. For the two test sets also `without_label`: the number of
+  essays without each group label, counted before near-copies are left out. Essays that the page would refuse are scored
+  like any other.
 
 ## overall.json (site's model, ASAP 2.0 test)
 
@@ -50,6 +55,9 @@ raters use only essays with two complete ratings.
 `new_topic_marks` rows are not comparable with target 5; they also have `ranges_held` and `handed_over`. `language`
 holds the same rows for each of the six skills, by group, for the site's model.
 
+The interval of a group's `smd` divides by the spread of all human marks, worked out again in each resample. The other
+`smd` figures keep that spread fixed, which makes little difference.
+
 ## comparison.json
 
 - `essays`: the number that the 8B model marked, drawn within topic and mark. `on_the_same_essays`: `qwk` figures on
@@ -71,9 +79,14 @@ marked essays `n`, and one with `topic` "all" (the mean over topics within each 
 `_high` (5% and 95% of the repeats), and the same with `words_` in front for the word-count yardstick. A topic with too
 few essays for `n` has `too_small`.
 
+The marker's average mark is turned into the teachers' scale by a line that gives it the mean and the spread of the
+teachers' marks on the `n` marked essays, as for the six language scores; word count likewise. A least-squares line would
+draw the marks together, so that agreement came out lower than the ranking deserves. The price: the ranges are a little
+wider than with a least-squares line.
+
 ## targets.json
 
 The nine targets: `id`, `name`, `bar`, `value`, `low`, `high`, `met`. Bars are compared unrounded. Target 2 shows the
 skill with the smallest margin (named in `of`) and needs all six at 0 or more. Target 5 shows the group furthest from
-the raters (named in `of`). Target
-3 carries `word_count`, the word-count marker's figure on the same essays: show the two together.
+the raters (named in `of`). Target 3 carries `word_count`, the word-count marker's figure on the same essays: show the
+two together.

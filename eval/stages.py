@@ -14,7 +14,6 @@ import math
 import os
 import subprocess
 import time
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
@@ -23,22 +22,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from eval import checks
+from eval.essay_choice import SETS, choose
 from eval.freeze import StopRun
 from marker import llm
 from marker.config import LLM_TEST, MARKS, ROOT, SKILLS, TEST_TOPICS, VAR
-from marker.data import ASAP_GROUPS, ELLIPSE_GROUPS, Essay, draw_in_proportion, load_language, load_overall, same_topic
-from marker.nearcopies import near_copies
+from marker.data import Essay, draw_in_proportion, load_language, load_overall, same_topic
 from marker.textrules import count_words
 from marker.wordcount import known_topics, left_out_marks
 
-SETS = ("asap", "language", "csee")  # the two test sets, and the Chinese students' essays
 P = [f"p{mark}" for mark in MARKS]
 RAW_SCORES = [f"raw_{skill}" for skill in SKILLS]
 MODEL_FILE = VAR / "export" / "marker.int8.onnx"
 # What the saved marks are made from.
-STAMPED = ("marker/*.py", "eval/stages.py", "eval/checks.py", "eval/final_run.py", "web/settings.json",
-           "eval/newtopic_settings.json", "eval/llm_settings.json")
+STAMPED = ("marker/*.py", "marker/prompts/*.md", "eval/stages.py", "eval/essay_choice.py", "eval/checks.py",
+           "eval/final_run.py", "web/settings.json", "eval/newtopic_settings.json", "eval/llm_settings.json")
 
 
 def read_json(path: Path) -> dict:
@@ -120,56 +117,17 @@ def _stage(job: Job, file: str, rows: int, make: Callable[[], pd.DataFrame]) -> 
 
 # Stage 1: open the files and choose the essays.
 
-def _no_fold_count(topics) -> int:
-    known = {same_topic(essay.topic) for essay in load_language()}
-    return sum(same_topic(topic) not in known for topic in topics)
-
-
-def _training_texts(learned_from: tuple[str, ...]) -> dict[str, str]:
-    """Every essay the recipe could have learned from or been tuned on."""
-    extra = topic_settings()["recipe"].get("extra", False)
-    texts = {f"asap:{e.id}": e.text for e in load_overall(extra) if e.split in learned_from}
-    return texts | {f"ellipse:{e.id}": e.text for e in load_language() if e.split in learned_from}
-
-
 def open_stage(job: Job) -> None:
     path = job.folder / "open.json"
     if path.is_file():
         print("open: already done", flush=True)
         return
     began, tables = time.monotonic(), job.tables
-    kept = {name: checks.USABLE[name](tables[name]) for name in SETS}
-    unknown = Counter(t for t in kept["asap"][0]["topic"] if t not in TEST_TOPICS)
-    if unknown:
-        listed = ", ".join(f"'{topic}' ({count} essays)" for topic, count in sorted(unknown.items(), key=str))
-        raise StopRun(f"ASAP 2.0 has essays on a topic without a new-topic model: {listed}")
-    for name in SETS:
-        checks.left_out_limit(name, len(tables[name]), kept[name][1])
-    labelled = {"asap": (ASAP_GROUPS, load_overall()), "language": (ELLIPSE_GROUPS, load_language())}
-    without = {name: checks.labels(name, kept[name][0]["groups"], keys, [e.groups for e in essays])
-               for name, (keys, essays) in labelled.items()}
-
-    training, opened = _training_texts(job.source.learned_from), {"stamp": stamp()}
-    for name in SETS:
-        table, left_out = kept[name]
-        twice = int(table["id"].duplicated().sum())
-        if twice:
-            raise StopRun(f"{name}: {twice} ids appear twice")
-        copies = set()
-        if name != "csee":  # never trained on, so it has no copies to leave out
-            copies = {a for a, _, _ in near_copies(dict(zip(table["id"], table["text"])), training)}
-        ids = sorted(set(table["id"]) - copies)
-        counts = {"essays": len(tables[name]), **left_out, "near_copies": len(copies), "scored": len(ids)}
-        if name in without:
-            counts["without_label"] = without[name]
-        opened[name] = {"ids": ids, "counts": counts}
-
-    ids = opened["language"]["ids"]
-    checks.ratings(ids, job.source.ratings(set(ids)))  # here, and not after an hour of marking
-    topics = tables["language"].set_index("id").loc[ids, "topic"]
-    opened["language"]["counts"]["topic_in_no_fold"] = no_fold = _no_fold_count(topics)
+    recipe = load_overall(topic_settings()["recipe"].get("extra", False))
+    opened = {"stamp": stamp(), **choose(tables, job.source.ratings, job.source.learned_from, load_overall(), recipe,
+                                         load_language())}
     write_whole(path, lambda partial: partial.write_text(json.dumps(opened), encoding="utf-8"))
-    print(f"language: {no_fold} essays on a topic in no fold", flush=True)
+    print(f"language: {opened['language']['counts']['topic_in_no_fold']} essays on a topic in no fold", flush=True)
     total = sum(len(opened[name]["ids"]) for name in SETS)
     print(f"open: {total} essays, {time.monotonic() - began:.0f} s", flush=True)
 
@@ -261,6 +219,9 @@ def new_topic_stage(job: Job) -> None:
 
 # Stage 5: the 8B model.
 
+OLLAMA_VERSIONS = "ollama_versions.json"  # every version of Ollama that marked here, for the lock file
+
+
 def check_llm() -> None:
     """The very model and the very example essays that were settled on dev."""
     settings = llm_settings()
@@ -274,6 +235,15 @@ def _mark_llm(texts: dict[str, str], prompt: str, path: Path) -> dict:
     return llm.mark_all(texts, prompt, path)
 
 
+def _note_ollama(folder: Path) -> None:
+    """Noted when the model marks: a run that stops may go on after Ollama has updated itself."""
+    path = folder / OLLAMA_VERSIONS
+    seen = read_json(path) if path.is_file() else []
+    version = llm.server_info()["ollama_version"]
+    if version not in seen:
+        write_whole(path, lambda partial: partial.write_text(json.dumps([*seen, version]), encoding="utf-8"))
+
+
 def llm_stage(job: Job) -> None:
     """600 ASAP 2.0 test essays, drawn at random within topic and mark."""
     table = job.essays("asap")
@@ -284,6 +254,7 @@ def llm_stage(job: Job) -> None:
     def make():
         check_llm()
         check_card(7)
+        _note_ollama(job.folder)
         texts = dict(zip(table["id"], table["text"]))
         marks = _mark_llm({i: texts[i] for i in drawn}, llm_settings()["prompt"], job.folder / "llm.jsonl")
         rows = [{"id": i, "mark": marks[i].mark, **dict(zip(P, marks[i].probs or [math.nan] * len(P)))}

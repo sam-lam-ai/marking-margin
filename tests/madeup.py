@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from eval import stages
-from marker import stats
+from marker import llm, stats
 from marker.config import TEST_TOPICS
 from marker.data import Essay, LanguageEssay
 from marker.llm import LlmMark
@@ -117,6 +117,7 @@ def stand_ins(monkeypatch) -> list[str]:
 
     monkeypatch.setattr(stages, "_mark_llm", mark_llm)
     monkeypatch.setattr(stages, "check_llm", lambda: None)
+    monkeypatch.setattr(llm, "server_info", lambda: {"ollama_version": "made up"})
     monkeypatch.setattr(stages, "check_card", lambda gib: None)
     for fn in (stats.boot, stats.paired_boot):  # few resamples: no test here is about an interval, and it is quicker
         monkeypatch.setattr(fn, "__defaults__", (20, 7))

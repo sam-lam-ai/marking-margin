@@ -13,6 +13,7 @@ DEV_SIZE = 1000
 LLM_PROMPT_DEV = 200
 LLM_TEST = 600
 MIN_GROUP = 200
+TOP = 20  # the teachers' scale for the Chinese students' exam essays runs from 0 to 20
 RUN_LIMIT = 40
 LOOK_LIMIT = 2
 TEST_TOPICS = ("Driverless cars", "Facial action coding system", "Exploring Venus", "The Face on Mars",
