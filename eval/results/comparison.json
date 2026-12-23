@@ -1,0 +1,78 @@
+{
+  "essays": 600,
+  "llm_without_mark": 0,
+  "on_the_same_essays": {
+    "llm_written": {
+      "value": 0.3401356387853609,
+      "low": 0.298321304313678,
+      "high": 0.3812241348966424
+    },
+    "llm_adjusted": {
+      "value": 0.6325733124308374,
+      "low": 0.5753858111080762,
+      "high": 0.6821005612378709
+    },
+    "new_topics": {
+      "value": 0.7424346491050868,
+      "low": 0.7094748563150624,
+      "high": 0.7710546502476341
+    },
+    "site": {
+      "value": 0.80165213306921,
+      "low": 0.7712746916710179,
+      "high": 0.8276759340388581
+    },
+    "word_count_new_topics": {
+      "value": 0.694937807893396,
+      "low": 0.6524533628170138,
+      "high": 0.7332307059308846
+    },
+    "word_count_known_topics": {
+      "value": 0.7069067459950852,
+      "low": 0.6632590101550496,
+      "high": 0.7453153694506794
+    }
+  },
+  "better": "llm_adjusted",
+  "differences": {
+    "new_topics_minus_llm_written": {
+      "value": 0.4022990103197259,
+      "low": 0.36239757707799014,
+      "high": 0.4429679102331822
+    },
+    "new_topics_minus_llm_adjusted": {
+      "value": 0.10986133667424947,
+      "low": 0.061563857235427344,
+      "high": 0.16075936792173692
+    },
+    "new_topics_minus_word_count_new_topics": {
+      "value": 0.04749684121169084,
+      "low": 0.011626227575213578,
+      "high": 0.08293345360693491
+    },
+    "site_minus_word_count_known_topics": {
+      "value": 0.08016208114236023,
+      "low": 0.07111571434214944,
+      "high": 0.08990996382051664
+    }
+  },
+  "difference_from_better": {
+    "value": 0.10986133667424947,
+    "low": 0.061563857235427344,
+    "high": 0.16075936792173692
+  },
+  "word_count_on_new_topics": {
+    "value": 0.7297749629263101,
+    "low": 0.7183606268649465,
+    "high": 0.740915157155726
+  },
+  "word_count_on_known_topics": {
+    "value": 0.7332072202878753,
+    "low": 0.7222721217262593,
+    "high": 0.7439035018506385
+  },
+  "quoted_raters": {
+    "older": 0.745,
+    "newer": 0.659
+  }
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "1",
+    "name": "Overall mark: agreement with the human marks",
+    "bar": 0.78,
+    "value": 0.8133693014302356,
+    "low": 0.805422480145484,
+    "high": 0.8215350524903736,
+    "met": true
+  },
+  {
+    "id": "2",
+    "name": "Six language scores: agreement with a single rater minus the raters' agreement, worst score",
+    "bar": 0.0,
+    "value": 0.05413795992636683,
+    "low": 0.029165953522870124,
+    "high": 0.07879494600982952,
+    "met": true,
+    "of": "cohesion"
+  },
+  {
+    "id": "3",
+    "name": "New topics: agreement with the human marks",
+    "bar": 0.7,
+    "value": 0.7680420460018608,
+    "low": 0.7594598196376292,
+    "high": 0.7766148609009597,
+    "met": true,
+    "word_count": 0.7297749629263101
+  },
+  {
+    "id": "4",
+    "name": "Better than the 8B model: difference in agreement, interval above 0",
+    "bar": 0.0,
+    "value": 0.10986133667424947,
+    "low": 0.061563857235427344,
+    "high": 0.16075936792173692,
+    "met": true
+  },
+  {
+    "id": "5",
+    "name": "Fair: average difference of the group furthest from the raters",
+    "bar": 0.1,
+    "value": 0.11450219735094641,
+    "low": 0.09148100328547862,
+    "high": 0.13795380490782358,
+    "met": false,
+    "of": "low_income: Not economically disadvantaged"
+  },
+  {
+    "id": "6a",
+    "name": "Ranges that hold the human mark, new topics",
+    "bar": 0.88,
+    "value": 0.9166104439346917,
+    "low": 0.9101335852111726,
+    "high": 0.9230873026582108,
+    "met": true
+  },
+  {
+    "id": "6b",
+    "name": "Gain in identical marks without the least sure 30%, new topics",
+    "bar": 0.05,
+    "value": 0.0745429937182086,
+    "low": 0.06717941234700087,
+    "high": 0.08152022868754454,
+    "met": true
+  },
+  {
+    "id": "7a",
+    "name": "Browser file minus full model: difference in agreement, within 0.01",
+    "bar": 0.01,
+    "value": -0.00024853844236649714,
+    "low": -0.0017951980315638744,
+    "high": 0.0013935143099280075,
+    "met": true
+  },
+  {
+    "id": "7b",
+    "name": "Seconds to mark a 400-word essay in Chrome",
+    "bar": 5.0,
+    "value": 1.036,
+    "low": null,
+    "high": null,
+    "met": true
+  }
+]

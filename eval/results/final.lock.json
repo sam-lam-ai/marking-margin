@@ -1,0 +1,62 @@
+{
+  "commit": "6dfeb18e497007f5193366ef44154b1af6c0303f",
+  "date": "2026-12-23T16:46:59+00:00",
+  "files": {
+    "asap/train.zip": "aec01e98eb16cc3bc3828010ca053a09daecc2821dd2105f8a7333089271beb4",
+    "ellipse/train.csv": "782344e99668a3ff508d7410c0eb6e36da70f3b28f81c96e367f1ca04924b06c",
+    "ellipse/raw_ratings.zip": "f9c3cede2d54144225e0651af6415137f7da07f2d2955e8f8587896c293d5e85",
+    "csee/data.csv": "ddca4267564ceedd251b6f3ff366043590d5014f4e4be53e74279cf4178d3e74",
+    "asap/test.zip": "1a88bebe7a0777eca6f8243eae6457e72a9270cfca1da0cd35131e03043ec285",
+    "ellipse/test.zip": "9ecddfcda83f6a99c8a24dda47fb1c30673fedeaf578a0fadac6645fd151a2f8"
+  },
+  "essays": {
+    "asap": {
+      "essays": 7421,
+      "no_text": 0,
+      "no_mark": 0,
+      "near_copies": 10,
+      "scored": 7411,
+      "without_label": {
+        "english_learner": 230,
+        "low_income": 10,
+        "disability": 10,
+        "gender": 10,
+        "ethnicity": 13
+      }
+    },
+    "language": {
+      "essays": 2571,
+      "no_text": 0,
+      "no_mark": 0,
+      "near_copies": 0,
+      "scored": 2571,
+      "without_label": {
+        "low_income": 1,
+        "gender": 0,
+        "ethnicity": 0
+      },
+      "topic_in_no_fold": 0
+    },
+    "csee": {
+      "essays": 13270,
+      "no_text": 0,
+      "no_mark": 0,
+      "near_copies": 0,
+      "scored": 13270
+    }
+  },
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.27.1",
+    "onnxruntime": "1.32.0"
+  },
+  "ollama_version": {
+    "run": [
+      "0.40.25"
+    ],
+    "dev": "0.40.25"
+  },
+  "llm_digest": "70e58e37beb15464e19aa903dedb2cba828b89c0fb186f75ff2738c7347b96eb"
+}

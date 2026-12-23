@@ -1,0 +1,938 @@
+{
+  "overall": {
+    "site_model": [
+      {
+        "group": "disability",
+        "value": "Identified as having disability",
+        "n": 1052,
+        "smd": -0.06465334176803084,
+        "smd_low": -0.10449755725109844,
+        "smd_high": -0.026384155859711284,
+        "qwk": 0.7810299693918616,
+        "qwk_low": 0.7562131217837121,
+        "qwk_high": 0.8048773677232552
+      },
+      {
+        "group": "disability",
+        "value": "Not identified as having disability",
+        "n": 6349,
+        "smd": 0.10246988172593431,
+        "smd_low": 0.08695197890455154,
+        "smd_high": 0.11822176422655496,
+        "qwk": 0.8052472781347748,
+        "qwk_low": 0.7958613842602816,
+        "qwk_high": 0.8141985765721392
+      },
+      {
+        "group": "english_learner",
+        "value": "No",
+        "n": 6184,
+        "smd": 0.09340836311196109,
+        "smd_low": 0.07799413371751068,
+        "smd_high": 0.10921947355454617,
+        "qwk": 0.8146891376087253,
+        "qwk_low": 0.8061103957002924,
+        "qwk_high": 0.8232061865512686
+      },
+      {
+        "group": "english_learner",
+        "value": "Yes",
+        "n": 997,
+        "smd": -0.038559116567946874,
+        "smd_low": -0.08166999565646212,
+        "smd_high": 0.003866068826815921,
+        "qwk": 0.7913789495710399,
+        "qwk_low": 0.7629801032994548,
+        "qwk_high": 0.8168828487544072
+      },
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 31,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 425,
+        "smd": 0.03942916842896702,
+        "smd_low": -0.0177862839846216,
+        "smd_high": 0.0965034129889825,
+        "qwk": 0.8777998906259689,
+        "qwk_low": 0.8539119209158381,
+        "qwk_high": 0.8969447237840207
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 1380,
+        "smd": 0.07857261824612978,
+        "smd_low": 0.044030202712369085,
+        "smd_high": 0.1109173288982173,
+        "qwk": 0.7780859916782246,
+        "qwk_low": 0.7550852303504557,
+        "qwk_high": 0.7994319181045089
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 2184,
+        "smd": 0.06860386448263507,
+        "smd_low": 0.04157868747495648,
+        "smd_high": 0.09401775234919701,
+        "qwk": 0.8105754315106343,
+        "qwk_low": 0.7956975338952325,
+        "qwk_high": 0.8255087496429205
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 530,
+        "smd": 0.10787225324906083,
+        "smd_low": 0.051871016592049686,
+        "smd_high": 0.16228876545409976,
+        "qwk": 0.7805703709115704,
+        "qwk_low": 0.7430894072142191,
+        "qwk_high": 0.8134428333442905
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 2848,
+        "smd": 0.0858359705967684,
+        "smd_low": 0.06196823437500227,
+        "smd_high": 0.11020181562900572,
+        "qwk": 0.8123136589504302,
+        "qwk_low": 0.7988286427437683,
+        "qwk_high": 0.8252463143189852
+      },
+      {
+        "group": "gender",
+        "value": "F",
+        "n": 3469,
+        "smd": 0.09234995488191336,
+        "smd_low": 0.0702078595159462,
+        "smd_high": 0.11447361440939763,
+        "qwk": 0.8089205890700454,
+        "qwk_low": 0.7954717444131042,
+        "qwk_high": 0.8214847244467581
+      },
+      {
+        "group": "gender",
+        "value": "M",
+        "n": 3932,
+        "smd": 0.06668463124431057,
+        "smd_low": 0.047884642390592536,
+        "smd_high": 0.08645612463524685,
+        "qwk": 0.8156305750769022,
+        "qwk_low": 0.8049446762296376,
+        "qwk_high": 0.8259238223179679
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 4474,
+        "smd": 0.055301303507323776,
+        "smd_low": 0.03667831477813182,
+        "smd_high": 0.07390575309005108,
+        "qwk": 0.7973885894369993,
+        "qwk_low": 0.785630897178688,
+        "qwk_high": 0.8087897586589737
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 2927,
+        "smd": 0.11450219735094641,
+        "smd_low": 0.09148100328547862,
+        "smd_high": 0.13795380490782358,
+        "qwk": 0.8223160404610156,
+        "qwk_low": 0.8105176717424624,
+        "qwk_high": 0.8336357436551888
+      }
+    ],
+    "new_topic_marks": [
+      {
+        "group": "disability",
+        "value": "Identified as having disability",
+        "n": 1052,
+        "smd": -0.22581819371152703,
+        "smd_low": -0.27155112124325365,
+        "smd_high": -0.1822995144479198,
+        "qwk": 0.7003055423376492,
+        "qwk_low": 0.667908433291399,
+        "qwk_high": 0.7295634397531578,
+        "ranges_held": 0.8963878326996197,
+        "ranges_held_low": 0.8783269961977186,
+        "ranges_held_high": 0.9153992395437263,
+        "handed_over": 0.3355513307984791,
+        "handed_over_low": 0.3070342205323194,
+        "handed_over_high": 0.3650190114068441
+      },
+      {
+        "group": "disability",
+        "value": "Not identified as having disability",
+        "n": 6349,
+        "smd": -0.1720251953823256,
+        "smd_low": -0.18890164901216128,
+        "smd_high": -0.15559642499179463,
+        "qwk": 0.764737445315906,
+        "qwk_low": 0.7549366366650242,
+        "qwk_high": 0.774063158889777,
+        "ranges_held": 0.9198298944715704,
+        "ranges_held_low": 0.913214679477083,
+        "ranges_held_high": 0.9259725941093085,
+        "handed_over": 0.2472830366986927,
+        "handed_over_low": 0.23625767837454717,
+        "handed_over_high": 0.2576783745471728
+      },
+      {
+        "group": "english_learner",
+        "value": "No",
+        "n": 6184,
+        "smd": -0.1844257271681549,
+        "smd_low": -0.20151986845135594,
+        "smd_high": -0.16834540534340364,
+        "qwk": 0.7716116566255209,
+        "qwk_low": 0.762276410364729,
+        "qwk_high": 0.780854295905376,
+        "ranges_held": 0.9193078913324709,
+        "ranges_held_low": 0.912512128072445,
+        "ranges_held_high": 0.9260996119016818,
+        "handed_over": 0.25614489003880986,
+        "handed_over_low": 0.24595326649417854,
+        "handed_over_high": 0.2663365135834411
+      },
+      {
+        "group": "english_learner",
+        "value": "Yes",
+        "n": 997,
+        "smd": -0.16115733334808469,
+        "smd_low": -0.2066684891434532,
+        "smd_high": -0.11595579116020358,
+        "qwk": 0.7375269571590893,
+        "qwk_low": 0.7055920185650526,
+        "qwk_high": 0.7664909065123755,
+        "ranges_held": 0.8966900702106319,
+        "ranges_held_low": 0.8776328986960883,
+        "ranges_held_high": 0.9157472417251755,
+        "handed_over": 0.30992978936810434,
+        "handed_over_low": 0.28084252758274825,
+        "handed_over_high": 0.34002006018054165
+      },
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 31,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 425,
+        "smd": -0.18554902790102135,
+        "smd_low": -0.24863274814079284,
+        "smd_high": -0.11993623434170435,
+        "qwk": 0.8169644815389339,
+        "qwk_low": 0.7845329461877618,
+        "qwk_high": 0.8449629846196364,
+        "ranges_held": 0.908235294117647,
+        "ranges_held_low": 0.88,
+        "ranges_held_high": 0.9341176470588235,
+        "handed_over": 0.2964705882352941,
+        "handed_over_low": 0.25176470588235295,
+        "handed_over_high": 0.3411764705882353
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 1380,
+        "smd": -0.22928918597279727,
+        "smd_low": -0.26747746256477134,
+        "smd_high": -0.19495358426906825,
+        "qwk": 0.7215971873430438,
+        "qwk_low": 0.6969199659262278,
+        "qwk_high": 0.7449358945425506,
+        "ranges_held": 0.9239130434782609,
+        "ranges_held_low": 0.9094202898550725,
+        "ranges_held_high": 0.9376811594202898,
+        "handed_over": 0.24202898550724639,
+        "handed_over_low": 0.21956521739130436,
+        "handed_over_high": 0.2644927536231884
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 2184,
+        "smd": -0.15255333023112216,
+        "smd_low": -0.18086465575559024,
+        "smd_high": -0.12411008870109771,
+        "qwk": 0.7639109750543154,
+        "qwk_low": 0.7465067986651008,
+        "qwk_high": 0.7811118547778202,
+        "ranges_held": 0.9253663003663004,
+        "ranges_held_low": 0.9139194139194139,
+        "ranges_held_high": 0.9363553113553114,
+        "handed_over": 0.2619047619047619,
+        "handed_over_low": 0.24404761904761904,
+        "handed_over_high": 0.28113553113553114
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 530,
+        "smd": -0.2455023694633793,
+        "smd_low": -0.31196434340019563,
+        "smd_high": -0.18644395505563519,
+        "qwk": 0.705461034769612,
+        "qwk_low": 0.6672303534897153,
+        "qwk_high": 0.7402622338718786,
+        "ranges_held": 0.8924528301886793,
+        "ranges_held_low": 0.8660377358490566,
+        "ranges_held_high": 0.9169811320754717,
+        "handed_over": 0.2660377358490566,
+        "handed_over_low": 0.22830188679245284,
+        "handed_over_high": 0.30377358490566037
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 2848,
+        "smd": -0.16371134714625504,
+        "smd_low": -0.18847087736129578,
+        "smd_high": -0.14014147972133525,
+        "qwk": 0.7770521757370775,
+        "qwk_low": 0.762165032724299,
+        "qwk_high": 0.7913634847381457,
+        "ranges_held": 0.9115168539325843,
+        "ranges_held_low": 0.9013254915730337,
+        "ranges_held_high": 0.9213483146067416,
+        "handed_over": 0.2615870786516854,
+        "handed_over_low": 0.2440308988764045,
+        "handed_over_high": 0.2773876404494382
+      },
+      {
+        "group": "gender",
+        "value": "F",
+        "n": 3469,
+        "smd": -0.16395668912881214,
+        "smd_low": -0.1871907954259595,
+        "smd_high": -0.14075282609766201,
+        "qwk": 0.7595179129664197,
+        "qwk_low": 0.745511348198138,
+        "qwk_high": 0.7726838694845951,
+        "ranges_held": 0.9132314788123379,
+        "ranges_held_low": 0.9031421158835399,
+        "ranges_held_high": 0.922463245892188,
+        "handed_over": 0.24704525799942348,
+        "handed_over_low": 0.23234361487460364,
+        "handed_over_high": 0.2605938310752378
+      },
+      {
+        "group": "gender",
+        "value": "M",
+        "n": 3932,
+        "smd": -0.19353584706995508,
+        "smd_low": -0.21481864732563155,
+        "smd_high": -0.17249354366789535,
+        "qwk": 0.7732441256488093,
+        "qwk_low": 0.7616604346781324,
+        "qwk_high": 0.7848651181422169,
+        "ranges_held": 0.919379450661241,
+        "ranges_held_low": 0.9107324516785351,
+        "ranges_held_high": 0.9277721261444557,
+        "handed_over": 0.2711088504577823,
+        "handed_over_low": 0.2571210579857579,
+        "handed_over_high": 0.2848486775178026
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 4474,
+        "smd": -0.18925824586769494,
+        "smd_low": -0.20928190101999217,
+        "smd_high": -0.16970333337858623,
+        "qwk": 0.7422314851670694,
+        "qwk_low": 0.7291459460503613,
+        "qwk_high": 0.7547451193487895,
+        "ranges_held": 0.9193115780062584,
+        "ranges_held_low": 0.9114886008046491,
+        "ranges_held_high": 0.9275815824765311,
+        "handed_over": 0.26329906124273583,
+        "handed_over_low": 0.2505587840858292,
+        "handed_over_high": 0.2758158247653107
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 2927,
+        "smd": -0.1650178726528341,
+        "smd_low": -0.1888299159858807,
+        "smd_high": -0.1413645965829777,
+        "qwk": 0.7887085629881535,
+        "qwk_low": 0.7763068833308802,
+        "qwk_high": 0.8013149567821191,
+        "ranges_held": 0.9121967885206697,
+        "ranges_held_low": 0.9016057396651862,
+        "ranges_held_high": 0.9224461906388794,
+        "handed_over": 0.254526819268876,
+        "handed_over_low": 0.23915271609156133,
+        "handed_over_high": 0.27126750939528527
+      }
+    ]
+  },
+  "language": {
+    "cohesion": [
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 4,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 310,
+        "smd": 0.17438736163760254,
+        "smd_low": 0.07612953735707095,
+        "smd_high": 0.26312571855808314,
+        "qwk": 0.6108019819479402,
+        "qwk_low": 0.5427753253760931,
+        "qwk_high": 0.6703040947691039
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 194,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 1868,
+        "smd": 0.06242790148559336,
+        "smd_low": 0.02523545461045016,
+        "smd_high": 0.10038839114552367,
+        "qwk": 0.6623130321115,
+        "qwk_low": 0.6352493160367922,
+        "qwk_high": 0.6860861121840678
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 10,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 185,
+        "too_small": true
+      },
+      {
+        "group": "gender",
+        "value": "Female",
+        "n": 1125,
+        "smd": 0.12081999302790603,
+        "smd_low": 0.07029002290868387,
+        "smd_high": 0.16980001739017087,
+        "qwk": 0.6654646346448377,
+        "qwk_low": 0.6302154227163816,
+        "qwk_high": 0.6983467707295029
+      },
+      {
+        "group": "gender",
+        "value": "Male",
+        "n": 1446,
+        "smd": 0.0694310479549038,
+        "smd_low": 0.024704475278077665,
+        "smd_high": 0.11306668159155364,
+        "qwk": 0.626905868952927,
+        "qwk_low": 0.5923568682614719,
+        "qwk_high": 0.6581610619694086
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 1798,
+        "smd": 0.08504605321242698,
+        "smd_low": 0.04600829278966899,
+        "smd_high": 0.124178944615091,
+        "qwk": 0.6393817800376876,
+        "qwk_low": 0.6099784264634047,
+        "qwk_high": 0.6650634340561448
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 772,
+        "smd": 0.10904050610167615,
+        "smd_low": 0.04228276548150987,
+        "smd_high": 0.16998773133406353,
+        "qwk": 0.6598581514693751,
+        "qwk_low": 0.61120216450208,
+        "qwk_high": 0.7003090693751822
+      }
+    ],
+    "syntax": [
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 4,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 310,
+        "smd": 0.060924214371686804,
+        "smd_low": -0.030084638203012878,
+        "smd_high": 0.1546077552223809,
+        "qwk": 0.6447485302394337,
+        "qwk_low": 0.5806512618966502,
+        "qwk_high": 0.7012626115298211
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 194,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 1868,
+        "smd": -0.04465492693285212,
+        "smd_low": -0.08158482191688221,
+        "smd_high": -0.009540424895725569,
+        "qwk": 0.6714062918120998,
+        "qwk_low": 0.6457328798721982,
+        "qwk_high": 0.6954511537794387
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 10,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 185,
+        "too_small": true
+      },
+      {
+        "group": "gender",
+        "value": "Female",
+        "n": 1125,
+        "smd": 0.018886506455222985,
+        "smd_low": -0.029574756712679395,
+        "smd_high": 0.06724611367001947,
+        "qwk": 0.6809863586593026,
+        "qwk_low": 0.6474476770295362,
+        "qwk_high": 0.7090378079232508
+      },
+      {
+        "group": "gender",
+        "value": "Male",
+        "n": 1446,
+        "smd": -0.03809518936911028,
+        "smd_low": -0.08211533215181818,
+        "smd_high": 0.0015669417178304597,
+        "qwk": 0.6506734006734006,
+        "qwk_low": 0.619666578796595,
+        "qwk_high": 0.6791724432395547
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 1798,
+        "smd": -0.029761828859732584,
+        "smd_low": -0.06784304558242497,
+        "smd_high": 0.008914205804480308,
+        "qwk": 0.65715273077764,
+        "qwk_low": 0.6299139152406159,
+        "qwk_high": 0.6828546407680224
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 772,
+        "smd": 0.02548373604169775,
+        "smd_low": -0.03745289621559406,
+        "smd_high": 0.08777833624041581,
+        "qwk": 0.6840352460840197,
+        "qwk_low": 0.6464402045885188,
+        "qwk_high": 0.7180748962526567
+      }
+    ],
+    "vocabulary": [
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 4,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 310,
+        "smd": 0.022481884427187803,
+        "smd_low": -0.0720860756310154,
+        "smd_high": 0.12330566747620351,
+        "qwk": 0.6492768941057379,
+        "qwk_low": 0.5812621913825146,
+        "qwk_high": 0.7052628801629851
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 194,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 1868,
+        "smd": -0.05130033852831359,
+        "smd_low": -0.08787871185469895,
+        "smd_high": -0.013416471441360735,
+        "qwk": 0.6605982916201937,
+        "qwk_low": 0.6321990304522834,
+        "qwk_high": 0.6873414745668758
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 10,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 185,
+        "too_small": true
+      },
+      {
+        "group": "gender",
+        "value": "Female",
+        "n": 1125,
+        "smd": -0.013938768344856654,
+        "smd_low": -0.06046663391625666,
+        "smd_high": 0.03599546443796486,
+        "qwk": 0.6817646152086679,
+        "qwk_low": 0.6488226970379215,
+        "qwk_high": 0.7123294843187898
+      },
+      {
+        "group": "gender",
+        "value": "Male",
+        "n": 1446,
+        "smd": -0.054824858202885886,
+        "smd_low": -0.09884697985210547,
+        "smd_high": -0.010503234911906294,
+        "qwk": 0.6469278097642025,
+        "qwk_low": 0.6146724851050638,
+        "qwk_high": 0.6778398663374527
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 1798,
+        "smd": -0.035370206103119216,
+        "smd_low": -0.07250157862315953,
+        "smd_high": 0.0029001121711561073,
+        "qwk": 0.6548084022130842,
+        "qwk_low": 0.6252573277339333,
+        "qwk_high": 0.6809789890198538
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 772,
+        "smd": -0.04062464867348129,
+        "smd_low": -0.0995463086196004,
+        "smd_high": 0.01794765836614926,
+        "qwk": 0.6836667999122584,
+        "qwk_low": 0.6430611910753065,
+        "qwk_high": 0.7189379022290797
+      }
+    ],
+    "phraseology": [
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 4,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 310,
+        "smd": 0.09104760564257242,
+        "smd_low": 0.0024643496468238746,
+        "smd_high": 0.18155146842804712,
+        "qwk": 0.7025040134116074,
+        "qwk_low": 0.6445078715058911,
+        "qwk_high": 0.7516084707381975
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 194,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 1868,
+        "smd": 0.06757354862034248,
+        "smd_low": 0.029791388990759723,
+        "smd_high": 0.10392454442658032,
+        "qwk": 0.6804207715908134,
+        "qwk_low": 0.6551949032950644,
+        "qwk_high": 0.7055843513367117
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 10,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 185,
+        "too_small": true
+      },
+      {
+        "group": "gender",
+        "value": "Female",
+        "n": 1125,
+        "smd": 0.13032172096543115,
+        "smd_low": 0.08197313901831058,
+        "smd_high": 0.1771651533426488,
+        "qwk": 0.6933212176283509,
+        "qwk_low": 0.6614134247885864,
+        "qwk_high": 0.7232176398164747
+      },
+      {
+        "group": "gender",
+        "value": "Male",
+        "n": 1446,
+        "smd": 0.052051189947805526,
+        "smd_low": 0.009457032321175292,
+        "smd_high": 0.09630011258984467,
+        "qwk": 0.6649213873049492,
+        "qwk_low": 0.6339978969903546,
+        "qwk_high": 0.6952413157260107
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 1798,
+        "smd": 0.09898374751371657,
+        "smd_low": 0.062207081306728355,
+        "smd_high": 0.13757338000554445,
+        "qwk": 0.6666518076951912,
+        "qwk_low": 0.6393407442468175,
+        "qwk_high": 0.6922268642189598
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 772,
+        "smd": 0.05585642185542156,
+        "smd_low": -0.0031984606983504246,
+        "smd_high": 0.11609842403563177,
+        "qwk": 0.7037195229831958,
+        "qwk_low": 0.662924098217699,
+        "qwk_high": 0.7393433099863614
+      }
+    ],
+    "grammar": [
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 4,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 310,
+        "smd": 0.09591497585007822,
+        "smd_low": 0.00966351269505422,
+        "smd_high": 0.17645211803755378,
+        "qwk": 0.7336962888173638,
+        "qwk_low": 0.6780527269291219,
+        "qwk_high": 0.7782431905984979
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 194,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 1868,
+        "smd": 0.043374826471816834,
+        "smd_low": 0.007688737467307311,
+        "smd_high": 0.0792483859466112,
+        "qwk": 0.6965199367294743,
+        "qwk_low": 0.6725387379690995,
+        "qwk_high": 0.7183030813200801
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 10,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 185,
+        "too_small": true
+      },
+      {
+        "group": "gender",
+        "value": "Female",
+        "n": 1125,
+        "smd": 0.05550279935857809,
+        "smd_low": 0.010715156097726653,
+        "smd_high": 0.10081334470522797,
+        "qwk": 0.7196483383772672,
+        "qwk_low": 0.6913115220815056,
+        "qwk_high": 0.7441604916164304
+      },
+      {
+        "group": "gender",
+        "value": "Male",
+        "n": 1446,
+        "smd": 0.0472941755056052,
+        "smd_low": 0.007448188570166356,
+        "smd_high": 0.08763485005065615,
+        "qwk": 0.6698984904760839,
+        "qwk_low": 0.6410253520790727,
+        "qwk_high": 0.6960556405552222
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 1798,
+        "smd": 0.05250518074551667,
+        "smd_low": 0.016303029916992808,
+        "smd_high": 0.08850406058696048,
+        "qwk": 0.6767931253577572,
+        "qwk_low": 0.6513261287699106,
+        "qwk_high": 0.6992332769585473
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 772,
+        "smd": 0.0462180971712811,
+        "smd_low": -0.01060074254032749,
+        "smd_high": 0.10345975643717026,
+        "qwk": 0.7272041913585916,
+        "qwk_low": 0.6899816258004897,
+        "qwk_high": 0.7578174306171805
+      }
+    ],
+    "conventions": [
+      {
+        "group": "ethnicity",
+        "value": "American Indian/Alaskan Native",
+        "n": 4,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Asian/Pacific Islander",
+        "n": 310,
+        "smd": 0.09524429361723623,
+        "smd_low": 0.004874614970242264,
+        "smd_high": 0.17809509433973272,
+        "qwk": 0.705922082706536,
+        "qwk_low": 0.6478516390721648,
+        "qwk_high": 0.7551882648134011
+      },
+      {
+        "group": "ethnicity",
+        "value": "Black/African American",
+        "n": 194,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "Hispanic/Latino",
+        "n": 1868,
+        "smd": 0.016616633337108958,
+        "smd_low": -0.0196504984088041,
+        "smd_high": 0.05237379096974162,
+        "qwk": 0.6915631702946038,
+        "qwk_low": 0.6671866450515459,
+        "qwk_high": 0.7144902617615912
+      },
+      {
+        "group": "ethnicity",
+        "value": "Two or more races/Other",
+        "n": 10,
+        "too_small": true
+      },
+      {
+        "group": "ethnicity",
+        "value": "White",
+        "n": 185,
+        "too_small": true
+      },
+      {
+        "group": "gender",
+        "value": "Female",
+        "n": 1125,
+        "smd": 0.06258445549823156,
+        "smd_low": 0.01890645017638328,
+        "smd_high": 0.10713339566535095,
+        "qwk": 0.7227040874621093,
+        "qwk_low": 0.6941994366479217,
+        "qwk_high": 0.7501400550240253
+      },
+      {
+        "group": "gender",
+        "value": "Male",
+        "n": 1446,
+        "smd": 0.015183285449142632,
+        "smd_low": -0.028310156481316105,
+        "smd_high": 0.05704432617484757,
+        "qwk": 0.6846251134032263,
+        "qwk_low": 0.6565119714557904,
+        "qwk_high": 0.7108837517741964
+      },
+      {
+        "group": "low_income",
+        "value": "Economically disadvantaged",
+        "n": 1798,
+        "smd": 0.03957985676401481,
+        "smd_low": 0.004244702129631427,
+        "smd_high": 0.07743930387132615,
+        "qwk": 0.6976348610303932,
+        "qwk_low": 0.6730227917438937,
+        "qwk_high": 0.7207514084640362
+      },
+      {
+        "group": "low_income",
+        "value": "Not economically disadvantaged",
+        "n": 772,
+        "smd": 0.028439159014845082,
+        "smd_low": -0.027338925813405152,
+        "smd_high": 0.08172180656690305,
+        "qwk": 0.7136088649404723,
+        "qwk_low": 0.677729162068617,
+        "qwk_high": 0.7453876278909406
+      }
+    ]
+  }
+}
