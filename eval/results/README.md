@@ -82,7 +82,7 @@ few essays for `n` has `too_small`.
 The marker's average mark is turned into the teachers' scale by a line that gives it the mean and the spread of the
 teachers' marks on the `n` marked essays, as for the six language scores; word count likewise. A least-squares line would
 draw the marks together, so that agreement came out lower than the ranking deserves. The price: the ranges are a little
-wider than with a least-squares line.
+wider than with a least-squares line. For the ranges, half of the `n` essays give the line and the other half the width.
 
 ## targets.json
 

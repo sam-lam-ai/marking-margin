@@ -461,8 +461,9 @@ all 9 others got a 1 with a confidence from 0.73 to 0.96, far above the hand-ove
 ## The nine targets
 
 Fixed in the project's design before the first training run, and written down here before the final run. Judged once, on
-the test files. Near-copies of training essays are left out first. Every other essay counts, also one that the page would
-refuse. "New-topic marks" come from the model that never saw the essay's topic.
+the test files. Near-copies of training essays are left out first, and so is an essay without a text or a usable mark. Every
+other essay counts, also one that the page would refuse. "New-topic marks" come from the model that never saw the essay's
+topic.
 
 | # | Measure | Met if |
 |---|---|---|
