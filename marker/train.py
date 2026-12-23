@@ -290,6 +290,16 @@ def mark_essays(name: str, essays: list[Essay]) -> pd.DataFrame:
     return _overall_table(model.to(device), tokenizer, essays, part_limit(described["size"]), device)
 
 
+def mark_texts(name: str, texts: list[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A finished run's mark probabilities (newer standard), raw language values and cut flags, in full precision."""
+    model, tokenizer, described = _load(name)
+    device = _device()
+    encoded = [encode(tokenizer, text, MAX_TOKENS) for text in texts]
+    out = _predict(model.to(device), [e.ids for e in encoded], tokenizer.pad_token_id, part_limit(described["size"]),
+                   device)
+    return _softmax(out["newer"]), out["language"], np.array([e.cut for e in encoded])
+
+
 # A teacher.
 
 def _check_teacher(recipe: Recipe, leave_topic: str | None, leave_fold: int | None) -> None:

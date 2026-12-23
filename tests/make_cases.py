@@ -182,7 +182,7 @@ def edge_cases() -> list[tuple[str, str, str | None]]:
 
 
 def order_cases() -> list[tuple[str, str, bool]]:
-    """Texts on either side of the word-order rule: name, text, whether the words are out of order. Only the last is refused."""
+    """Texts around the word-order rule: name, text, whether the words are out of order. Only the last is refused."""
     rare = [f"zq{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(100)]
 
     def odd(pairs, words, pair="the of"):  # "the zqaa the zqab ..." has no odd pair; each `pair` put in adds one

@@ -118,7 +118,11 @@ def _persuade() -> pd.DataFrame:
 
 def _ellipse() -> pd.DataFrame:
     """ELLIPSE's training file."""
-    table = pd.read_csv(fetch("ellipse/train.csv"), dtype={"text_id_kaggle": str}, encoding="utf-8")
+    return _language(pd.read_csv(fetch("ellipse/train.csv"), dtype={"text_id_kaggle": str}, encoding="utf-8"))
+
+
+def _language(table: pd.DataFrame) -> pd.DataFrame:
+    """A table in the columns of ELLIPSE's files."""
     return pd.DataFrame({"id": table["text_id_kaggle"], "text": table["full_text"], "topic": table["prompt"],
                          "scores": list(zip(*(table[skill.capitalize()].astype(float) for skill in SKILLS))),
                          "grade": table["grade"], "groups": _groups(table, ELLIPSE_GROUPS)})
@@ -310,25 +314,32 @@ def load_language() -> list[LanguageEssay]:
 def training_ratings(left_out: dict | None = None) -> dict[str, list[tuple[float, ...]]]:
     """Both raters' six scores for the essays of ELLIPSE's training file.
 
+    14 essays are left out because the raters' file has no row for them: their ids consist of digits only, which
+    spreadsheet programs rewrite as numbers, the likely cause.
+    """
+    return ratings_for(set(_ellipse().id), left_out)
+
+
+def ratings_for(ids: set[str], left_out: dict | None = None) -> dict[str, list[tuple[float, ...]]]:
+    """Both raters' six scores for the essays in `ids`.
+
     A rating below 1, the bottom of the scale, means that no score was given. An essay is left out unless both raters
-    scored all six skills. 14 essays are left out because the raters' file has no row for them: their ids consist of
-    digits only, which spreadsheet programs rewrite as numbers, the likely cause. The file also covers the test essays.
-    Their rows are dropped as soon as they are read, and no text is read.
+    scored all six skills. The raters' file also covers the test essays: the rows of essays that are not asked for are
+    dropped as soon as they are read, and no text is read.
 
     `left_out`, if given, receives the number of essays left out for each of the two reasons.
     """
-    training = set(_ellipse().id)
     raters = [[f"{skill.capitalize()}_{rater}" for skill in SKILLS] for rater in (1, 2)]
     table = _zip_csv("ellipse/raw_ratings.zip", b"ellipse_raw_data", dtype={"text_id_kaggle": str},
                      usecols=["text_id_kaggle", *raters[0], *raters[1]])
-    table = table[table.text_id_kaggle.isin(training)]
+    table = table[table.text_id_kaggle.isin(ids)]
     ratings = {}
     for row in table.to_dict("records"):
         given = [tuple(float(row[column]) for column in columns) for columns in raters]
         if all(score >= 1 for scores in given for score in scores):  # a missing score is not >= 1 either
             ratings[row["text_id_kaggle"]] = given
     if left_out is not None:
-        left_out["no_row_in_the_raters_file"] = len(training - set(table.text_id_kaggle))
+        left_out["no_row_in_the_raters_file"] = len(ids - set(table.text_id_kaggle))
         left_out["a_score_not_given"] = len(table) - len(ratings)
     return ratings
 
