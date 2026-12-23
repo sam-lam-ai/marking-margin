@@ -236,7 +236,7 @@ With the list built from all fit essays, on the fit essays:
 The price falls on English learners, most of all the weakest writers, though it is now a second reading and not a refusal.
 By this check alone, with the list from one half and judged on the other, both ways round so that every essay counts once,
 3 of the 56 ELLIPSE essays with a mean score of 2.0 or less are handed over (5.4%), and 5.1% of their pieces of 50 words.
-For all ELLIPSE essays the figures are 4 of 3,518 and 0.47%, and for ASAP 2.0 none of 16,307 and 0.10%.
+For all ELLIPSE essays the figures are 4 of 3,518 and 0.46%, and for ASAP 2.0 none of 16,307 and 0.10%.
 
 Decision: the rules accept that some text which is not an essay gets through to the model. Known kinds are shuffled words,
 more often in short texts, invented words inside English grammar, a text pasted twice with one more sentence added, some
@@ -455,5 +455,5 @@ download jobs were running; the processor was about 1% to 3% busy before and aft
 
 Bad inputs (`python -m eval.bad_inputs`, `eval/results/bad_inputs.json`): of the 60 texts, 51 are refused, 5 are handed
 over and 4 get a plain mark: 3 of shuffled words and 1 of nonsense. The aim of at least 54 refused or handed over is met
-with the word-order check, which hands over all 5 (see "Text that gets no mark"). With five values 51 were refused, and all 9 others got a 1 with a
-confidence from 0.73 to 0.96, far above the hand-over line of 0.49.
+with the word-order check, which hands over all 5 (see "Text that gets no mark"). With five values 51 were refused, and
+all 9 others got a 1 with a confidence from 0.73 to 0.96, far above the hand-over line of 0.49.
