@@ -1,8 +1,9 @@
 # Results files
 
 The final run writes seven results files and a lock file. The other files were made before it: `eight_bit.json`,
-`parity.json`, `bad_inputs.json`, `browser_speed.json` and `raters_train.json`. `eight_bit.json` holds figures on 1,000
-dev essays, not on test essays, with cut-offs tuned on the same essays.
+`parity.json`, `bad_inputs.json`, `browser_speed.json` and `raters_train.json`.
+`verdict_sim.json` belongs to the check page, not to the test of our marker. `eight_bit.json` holds figures on 1,000 dev
+essays, not on test essays, with cut-offs tuned on the same essays.
 
 The results files hold unrounded numbers. A "figure" is `{"value", "low", "high"}`: the number and its 95%
 interval (bootstrap over essays, 2,000 resamples, seed 7). `value` is null when it could not be worked out.
@@ -90,3 +91,14 @@ The nine targets: `id`, `name`, `bar`, `value`, `low`, `high`, `met`. Bars are c
 skill with the smallest margin (named in `of`) and needs all six at 0 or more. Target 5 shows the group furthest from
 the raters (named in `of`). Target 3 carries `word_count`, the word-count marker's figure on the same essays: show the
 two together.
+
+## verdict_sim.json (the check page's verdict, on invented schools; `node eval/verdict_sim.mjs`)
+
+`schools` invented for each marker and size, `seed`, `calibration_essays`, `shares_of_marks` (of the marks 1 to 6).
+`markers`: `good`, `borderline`, `weak` and `too_high`, each with its `noise` and `shift`, the true `qwk` and `smd`
+(measured on the calibration essays), and `sizes`: for 30, 50, 100 and 200 essays, the share of schools given each
+verdict (`few`, `dont`, `second`, `unclear`). The verdicts come from the page's own `checkMarker` in `web/stats.js`.
+
+The teacher's mark comes from a hidden quality without noise, the AI's from the same quality plus noise, and both are cut
+so that the marks come in the same shares. Real teachers disagree with each other, and real markers can err in other
+ways, so the shares show how the rules behave and promise nothing about one school.

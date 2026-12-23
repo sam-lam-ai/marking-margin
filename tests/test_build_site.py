@@ -1,6 +1,8 @@
 import hashlib
 import json
 
+import pytest
+
 import build_site
 
 
@@ -14,6 +16,7 @@ def fake_build(tmp_path, monkeypatch, out_dir):
     monkeypatch.setattr(build_site, "WEB", web)
     monkeypatch.setattr(build_site, "NODE", node)
     monkeypatch.setattr(build_site, "SITE", tmp_path / "site")
+    monkeypatch.setattr(build_site, "RESULTS", tmp_path / "no_results")
     out_dir.mkdir()
     (out_dir / "old.onnx").write_text("left by an earlier build", encoding="utf-8")
     build_site.build(out_dir, tmp_path / "new.onnx", tokenizer)
@@ -21,7 +24,8 @@ def fake_build(tmp_path, monkeypatch, out_dir):
 
 def test_site_holds_nothing_from_an_earlier_build(tmp_path, monkeypatch):
     fake_build(tmp_path, monkeypatch, tmp_path / "site")
-    assert sorted(path.name for path in (tmp_path / "site").iterdir()) == ["new.onnx", "page.html", "tokenizer", "vendor"]
+    found = sorted(path.name for path in (tmp_path / "site").iterdir())
+    assert found == ["new.onnx", "page.html", "results", "tokenizer", "vendor"]
 
 
 def test_no_other_folder_is_emptied(tmp_path, monkeypatch):
@@ -38,3 +42,21 @@ def test_the_model_in_the_settings_goes_under_its_published_name(tmp_path, monke
     fake_build(tmp_path, monkeypatch, tmp_path / "site")
     assert (tmp_path / "site" / "marker-2d711642.onnx").is_file()
     assert not (tmp_path / "site" / "new.onnx").exists()
+
+
+def test_without_a_model_the_pages_and_the_results_are_still_built(tmp_path, monkeypatch):
+    web, results = tmp_path / "web", tmp_path / "results"
+    for path in (web / "check.html", results / "school.json", results / "README.md"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(build_site, "WEB", web)
+    monkeypatch.setattr(build_site, "RESULTS", results)
+    monkeypatch.setattr(build_site, "NODE", tmp_path / "no_node_modules")
+    build_site.build(tmp_path / "out")
+    found = sorted(path.relative_to(tmp_path / "out").as_posix() for path in (tmp_path / "out").rglob("*"))
+    assert found == ["check.html", "results", "results/school.json"]
+
+
+def test_a_model_needs_its_tokenizer(tmp_path):
+    with pytest.raises(ValueError, match="together"):
+        build_site.build(tmp_path / "out", tmp_path / "new.onnx")

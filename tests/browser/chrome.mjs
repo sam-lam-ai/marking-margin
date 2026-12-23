@@ -76,6 +76,7 @@ export async function openPage(url, { headed = false } = {}) {
   // "error" instead of "exit" is what comes when Chrome could not be started at all.
   const exited = new Promise((resolve) => chrome.on("exit", resolve).on("error", resolve));
   const requested = [];
+  const errors = [];
   let send;
 
   // Record the requests of one target, and do the same for every worker it starts before the worker runs.
@@ -99,6 +100,10 @@ export async function openPage(url, { headed = false } = {}) {
   try {
     send = await connect(await address, ({ method, params }) => {
       if (method === "Network.requestWillBeSent") requested.push(params.request.url);
+      // What the console would show in red: uncaught exceptions, blocked requests and failed loads.
+      if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description
+        ?? params.exceptionDetails.text);
+      if (method === "Log.entryAdded" && params.entry.level === "error") errors.push(params.entry.text);
       // A worker can be gone before these calls are answered; that is not a fault.
       if (method === "Target.attachedToTarget") watch(params.sessionId).catch(() => {});
     });
@@ -106,6 +111,8 @@ export async function openPage(url, { headed = false } = {}) {
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     await watch(sessionId);
     await send("Page.enable", {}, sessionId);
+    await send("Runtime.enable", {}, sessionId);
+    await send("Log.enable", {}, sessionId);
     const { errorText } = await send("Page.navigate", { url }, sessionId);
     if (errorText) throw new Error(`Could not open ${url}: ${errorText}`);
 
@@ -146,6 +153,9 @@ export async function openPage(url, { headed = false } = {}) {
         }
       },
       requests: () => [...requested],
+      errors: () => [...errors],
+      /** Any other DevTools command for this page, such as setting the screen's size. */
+      cdp: (method, params) => send(method, params, sessionId),
       close,
     };
   } catch (error) {

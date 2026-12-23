@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Check your own AI marker · Marking Margin</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="check.js"></script>
+</head>
+<body>
+  <header class="top" id="top"></header>
+  <main class="wrap">
+    <p id="old" class="error">If this line stays, your browser is too old for this page. <span lang="zh-Hant">如果一直看到這一行，代表瀏覽器太舊，未能顯示此頁。</span></p>
+    <h1 data-text="check.title"></h1>
+    <p data-text="check.intro"></p>
+    <p class="lead"><span data-text="check.why"></span> <a href="trust.html" data-text="check.why_link"></a></p>
+
+    <form id="input-form">
+      <label for="marks" data-text="check.input_label"></label>
+      <p class="note" id="hint" data-text="check.hint"></p>
+      <p class="note" id="no-names" data-text="check.no_names"></p>
+      <textarea id="marks" rows="8" spellcheck="false" autocomplete="off" aria-describedby="hint no-names"></textarea>
+      <div class="buttons">
+        <button type="submit" data-text="check.run"></button>
+        <button type="button" class="toggle" id="example" data-text="check.example"></button>
+      </div>
+    </form>
+
+    <div id="verdict" aria-live="polite" tabindex="-1"></div>
+
+    <section id="read" hidden aria-labelledby="read-title">
+      <h2 id="read-title" data-text="read.title"></h2>
+      <p id="read-count"></p>
+      <div id="unread"></div>
+      <fieldset>
+        <legend data-text="columns.title"></legend>
+        <div class="fields">
+          <label><span data-text="columns.id"></span><select id="column-id"></select></label>
+          <label><span data-text="columns.teacher"></span><select id="column-teacher"></select></label>
+          <label><span data-text="columns.ai"></span><select id="column-ai"></select></label>
+          <label><span data-text="columns.group"></span><select id="column-group"></select></label>
+        </div>
+      </fieldset>
+      <div id="preview"></div>
+      <fieldset id="scale">
+        <legend data-text="scale.title"></legend>
+        <p class="note" data-text="scale.hint"></p>
+        <div class="fields">
+          <label><span data-text="scale.lowest"></span><input type="number" step="any" id="lowest"></label>
+          <label><span data-text="scale.highest"></span><input type="number" step="any" id="highest"></label>
+        </div>
+        <p class="warn" id="scale-warning" role="status"></p>
+      </fieldset>
+    </section>
+
+    <div id="details"></div>
+
+    <details id="rules">
+      <summary data-text="rules.title"></summary>
+      <p data-text="rules.intro"></p>
+      <ol>
+        <li data-text="rules.few"></li>
+        <li data-text="rules.same"></li>
+        <li data-text="rules.dont"></li>
+        <li data-text="rules.second"></li>
+        <li data-text="rules.unclear"></li>
+      </ol>
+      <h3 data-text="rules.sim_title"></h3>
+      <div id="simulation"></div>
+    </details>
+  </main>
+  <footer class="wrap foot" id="foot"></footer>
+</body>
+</html>
