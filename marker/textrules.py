@@ -13,7 +13,6 @@ from marker.config import MIN_WORDS, ROOT
 # the next one, which shuffled words do often. "distinct": the smallest share of 5-word sequences that are different.
 RULES = {"letters": 0.9, "min_words": MIN_WORDS, "common": 0.25, "symbols": 0.017, "odd_pairs": 0.03,
          "distinct": 0.55}
-ODD_LEAST = 2  # one odd pair can happen in any sentence
 # Common in code, rare in essays. A row of three or more _ or = counts once: worksheets have lines to write on.
 SYMBOLS = re.compile(r"_{3,}|={3,}|[{}\[\]<>=_;]")
 COMMON = frozenset(json.loads((ROOT / "web" / "common_words.json").read_text(encoding="utf-8")))
@@ -21,10 +20,26 @@ COMMON = frozenset(json.loads((ROOT / "web" / "common_words.json").read_text(enc
 ODD = {first: frozenset(seconds) for first, seconds in
        json.loads((ROOT / "web" / "odd_pairs.json").read_text(encoding="utf-8")).items()}
 WORD = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
+SPACES = re.compile(r"[ \t\r\n\u00a0]+")
 
 
 def count_words(text: str) -> int:
     return len(WORD.findall(text))
+
+
+def neighbours(text: str) -> list[tuple[str, str]]:
+    """Every two words with only spaces between them, in lower case.
+
+    A number or a stop between two words separates them: "the 16 to 24 age group" and "A.I. is" hold no odd pair. Letters
+    used as labels ("Plan A", "World War I") pair with nothing either.
+    """
+    found = list(WORD.finditer(text))
+    words = [match[0] for match in found]
+    beside = [SPACES.fullmatch(text, a.end(), b.start()) is not None for a, b in zip(found, found[1:])]
+    label = [False] + [near and (second == "A" or second == "I" and first[0].isupper())
+                       for near, first, second in zip(beside, words, words[1:])]
+    lower = [word.lower().replace("’", "'") for word in words]
+    return [(lower[i], lower[i + 1]) for i in range(len(beside)) if beside[i] and not label[i] and not label[i + 1]]
 
 
 def refusal(text: str, rules: dict) -> str | None:
@@ -39,8 +54,8 @@ def refusal(text: str, rules: dict) -> str | None:
         return "not_english"
     if len(SYMBOLS.findall(text)) / len(letters) > rules["symbols"]:
         return "not_english"
-    odd = sum(second in ODD.get(first, ()) for first, second in zip(words, words[1:]))
-    if odd >= ODD_LEAST and odd / len(words) > rules["odd_pairs"]:
+    odd = sum(second in ODD.get(first, ()) for first, second in neighbours(text))
+    if odd / len(words) > rules["odd_pairs"]:
         return "not_english"
     runs = [" ".join(words[i:i + 5]) for i in range(len(words) - 4)]
     if len(set(runs)) / len(runs) < rules["distinct"]:

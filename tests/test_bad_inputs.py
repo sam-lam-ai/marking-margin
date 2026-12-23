@@ -1,10 +1,10 @@
 from pathlib import Path
 
 from eval.bad_inputs import judge
+from marker.textrules import RULES
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
-RULES = {"letters": 0.9, "min_words": 50, "common": 0.25, "symbols": 0.017, "distinct": 0.55}
 ESSAY = (FIXTURES / "essay_400.txt").read_text(encoding="utf-8").strip()
 
 

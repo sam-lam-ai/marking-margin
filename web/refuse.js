@@ -7,11 +7,24 @@ const COMMON = new Set(commonWords);
 const SYMBOLS = /_{3,}|={3,}|[{}[\]<>=_;]/g;
 // word -> the common words that hardly ever follow it (eval/make_odd_pairs.py).
 const ODD = new Map(Object.entries(oddPairs).map(([first, seconds]) => [first, new Set(seconds)]));
-const ODD_LEAST = 2; // one odd pair can happen in any sentence
 const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+const SPACES = /^[ \t\r\n\u00a0]+$/;
 
 export function countWords(text) {
   return (text.match(WORD) ?? []).length;
+}
+
+/**
+ * Every two words with only spaces between them, in lower case. A number or a stop between two words separates them, and
+ * letters used as labels ("Plan A", "World War I") pair with nothing.
+ */
+function neighbours(text) {
+  const found = [...text.matchAll(WORD)];
+  const beside = found.slice(1).map((next, i) => SPACES.test(text.slice(found[i].index + found[i][0].length, next.index)));
+  const label = found.map(([word], i) => i > 0 && beside[i - 1]
+    && (word === "A" || (word === "I" && /^[A-Z]/.test(found[i - 1][0]))));
+  const lower = found.map(([word]) => word.toLowerCase().replaceAll("’", "'"));
+  return beside.flatMap((near, i) => (near && !label[i] && !label[i + 1] ? [[lower[i], lower[i + 1]]] : []));
 }
 
 /** Why a text gets no mark ("not_english", "short" or "repeated"), or null if it gets one. */
@@ -29,8 +42,8 @@ export function refusal(text, rules) {
   if (words.length < rules.min_words) return "short";
   if (words.filter((word) => COMMON.has(word)).length / words.length < rules.common) return "not_english";
   if ((text.match(SYMBOLS) ?? []).length / letters > rules.symbols) return "not_english";
-  const odd = words.slice(1).filter((second, i) => ODD.get(words[i])?.has(second)).length;
-  if (odd >= ODD_LEAST && odd / words.length > rules.odd_pairs) return "not_english";
+  const odd = neighbours(text).filter(([first, second]) => ODD.get(first)?.has(second)).length;
+  if (odd / words.length > rules.odd_pairs) return "not_english";
   const runs = words.slice(4).map((_, i) => words.slice(i, i + 5).join(" "));
   if (new Set(runs).size / runs.length < rules.distinct) return "repeated";
   return null;

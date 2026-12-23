@@ -64,7 +64,7 @@ def test_odd_characters_are_not_refused():
 
 
 def test_ordinary_texts_are_not_refused():
-    assert len(ORDINARY) == 44  # simple school English first, then formal English
+    assert len(ORDINARY) == 50  # simple school English first, then formal English, then texts with numbers and labels
     for text in ORDINARY:
         assert 50 <= count_words(text) <= 300
         assert refusal(text, RULES) is None, text[:60]

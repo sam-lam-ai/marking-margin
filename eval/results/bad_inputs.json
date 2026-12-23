@@ -1,9 +1,9 @@
 {
   "model_sha256": "3711b67361b4b471a660d177af7877d6f038ec4b813cfe25f8d9aaecc3b007f0",
   "texts": 60,
-  "refused": 55,
+  "refused": 56,
   "handed_over": 0,
-  "plain_mark": 5,
+  "plain_mark": 4,
   "kinds": {
     "gibberish": {
       "refused": 7,
@@ -31,9 +31,9 @@
       "plain_mark": 0
     },
     "shuffled": {
-      "refused": 4,
+      "refused": 5,
       "handed_over": 0,
-      "plain_mark": 4
+      "plain_mark": 3
     },
     "list": {
       "refused": 8,

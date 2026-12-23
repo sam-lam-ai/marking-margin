@@ -15,6 +15,8 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const PYTHON = join(ROOT, ".venv", "Scripts", "python.exe");
 const MODEL = join(ROOT, "var", "export", "marker.int8.onnx");
 const SITE = join(ROOT, "var", "parity", "site");
+// Decisions are a blunt gauge: a probability can drift a long way before a mark changes.
+const LARGEST_DIFFERENCE = 0.0001;
 const FIELDS = ["mark", "low", "high", "handOver", "bands", "tokens", "cut"];
 
 const python = (...args) => execFileSync(PYTHON, args, { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
@@ -83,4 +85,7 @@ test("Chrome decides as Python does", { skip, timeout: 1_800_000 }, async () => 
   assert.equal(result.dev_essays.texts, 50);
   assert.equal(result.long_text.cut, true);
   assert.equal(result.dev_essays.differing + result.long_text.differing, 0, "Chrome and Python decide differently");
+  for (const part of [result.dev_essays, result.long_text]) {
+    assert.ok(part.largest_probability_difference <= LARGEST_DIFFERENCE, "Chrome and Python give other probabilities");
+  }
 });

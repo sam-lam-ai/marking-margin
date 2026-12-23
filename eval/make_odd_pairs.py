@@ -8,10 +8,11 @@ import sys
 from collections import Counter
 
 from marker.config import ROOT
-from marker.textrules import COMMON, WORD
+from marker.textrules import COMMON, WORD, neighbours
 
 FILE = ROOT / "web" / "odd_pairs.json"
 COMMONEST = 40  # only the commonest words are paired: rarer ones say too little by not meeting
+ALSO_A_NAME = "will"  # "Will is my friend"
 RARE = 0.03  # a pair is odd if it stands side by side less than this often, compared with chance
 
 
@@ -21,9 +22,9 @@ def odd_pairs(texts: list[str]) -> dict[str, list[str]]:
     for text in texts:
         words = [word.lower().replace("’", "'") for word in WORD.findall(text)]
         one.update(words)
-        two.update(zip(words, words[1:]))
+        two.update(neighbours(text))
     total = sum(one.values())
-    paired = sorted([word for word, _ in one.most_common() if word in COMMON][:COMMONEST])
+    paired = sorted(set([word for word, _ in one.most_common() if word in COMMON][:COMMONEST]) - {ALSO_A_NAME})
     odd = {first: [second for second in paired
                    # The same word twice ("the the") is a common slip, so it says nothing about word order.
                    if first != second and two[first, second] < RARE * one[first] * one[second] / total]
