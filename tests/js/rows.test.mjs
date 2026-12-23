@@ -1,8 +1,10 @@
 // web/rows.js: rows pasted from a real spreadsheet are read, or the line that can't be read is named.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { parseRows } from "../../web/rows.js";
+import { leaveOutsideScale, parseRows, tooManyUnread } from "../../web/rows.js";
+import { checkMarker } from "../../web/stats.js";
 
 const marks = (text, columns) => parseRows(text, columns).rows.map((r) => [r.teacher, r.ai]);
 const chosen = ({ id, teacher, ai, group }) => [id, teacher, ai, group];
@@ -117,4 +119,135 @@ test("a quoted cell doesn't swallow the empty cell before it", () => {
   const found = parseRows("id\tteacher\tai\tclass\n1\t\t\"4\"\t5");
   assert.deepEqual(found.rows, []);
   assert.deepEqual(found.problems.map((p) => p.reason), ["no_teacher"]);
+});
+
+// Fix round 1: summary lines, second markers, remarks and the rest of the review.
+
+const why = (text) => parseRows(text).problems.map((p) => [p.line, p.reason]);
+const essays = (n, line) => Array.from({ length: n }, (_, i) => line(i + 1)).join("\n");
+const numbered = (n) => essays(n, (i) => `${i}\t${1 + (i % 6)}\t${1 + (i % 6)}`);
+
+test("a line labelled as a total or average is not an essay", () => {
+  const labels = ["Total", "Totals:", "Sum", "Average", "avg.", "Mean", "Median", "SD", "Max", "Min", "Highest",
+    "Lowest mark", "Full marks", "Out of 6", "Class average", "Overall average", "Grand total", "Total (30)", "Total 5A",
+    "5A average", "Average marks:", "總分", "合計", "小計", "平均", "平均分：", "標準差", "最高分", "最低分", "滿分",
+    "5A 班平均", "全班平均分"];
+  for (const label of labels) {
+    for (const line of [`${label}\t90\t95`, `\t90\t95\t${label}`]) {
+      const found = parseRows(`id\tteacher\tai\tremark\n${numbered(20)}\n${line}`);
+      assert.equal(found.rows.length, 20, line);
+      assert.deepEqual(found.problems.map((p) => p.reason), ["summary"], line);
+    }
+  }
+});
+
+test("a remark next to an essay number doesn't make it a summary", () => {
+  for (const remark of ["Average", "Total", "Highest", "平均"]) {
+    const found = parseRows(`id\tteacher\tai\tremark\n${numbered(20)}\n21\t4\t4\t${remark}`);
+    assert.deepEqual([found.rows.length, found.problems], [21, []], remark);
+  }
+  for (const remark of ["Average work", "Total rewrite", "Highest praise", "Meaningful", "平均水平"]) {
+    assert.deepEqual(parseRows(`teacher\tai\tremark\n4\t4\t${remark}\n5\t5\t`).problems, [], remark);
+  }
+});
+
+test("without a number column, a common label is an ordinary value", () => {
+  const text = `teacher\tai\tgroup\n${essays(20, (i) => `4\t4\t${i % 2 ? "Average" : "Top"}`)}`;
+  assert.deepEqual([parseRows(text).rows.length, parseRows(text).problems], [20, []]);
+});
+
+test("Max, Min and Sum are names too, except near the end", () => {
+  const text = `teacher\tai\tgroup\n4\t4\tMax\n${essays(20, () => "4\t4\tA")}\n90\t95\tSum`;
+  assert.deepEqual(why(text), [[23, "summary"]]);
+});
+
+test("unlabelled sums are found from the tenth line on", () => {
+  const nine = essays(9, () => "4\t3");
+  assert.deepEqual(why(`teacher\tai\n${nine}\n36\t27`), [[11, "summary"]]);
+  assert.deepEqual(why(`teacher\tai\n${essays(8, () => "4\t3")}\n32\t24`), []);
+  assert.deepEqual(why(`teacher\tai\n${nine}\n36\t28`), []);
+  assert.deepEqual(why(`teacher\tai\n${essays(12, () => "0\t0")}`), []);
+});
+
+test("a marker that marks too high gets the same verdict with and without its total", () => {
+  const list = Array.from({ length: 100 }, (_, i) => [1 + (i % 6), 1 + (i % 6) + (i % 2)]);
+  const body = `id\tteacher\tai\n${list.map(([t, a], i) => `${i + 1}\t${t}\t${a}`).join("\n")}`;
+  const sum = (k) => list.reduce((total, pair) => total + pair[k], 0);
+  const judge = (text) => checkMarker(parseRows(text).rows, { lowest: 1, highest: 7 }).verdict;
+  assert.equal(judge(body), "dont");
+  for (const label of ["Total", ""]) assert.equal(judge(`${body}\n${label}\t${sum(0)}\t${sum(1)}`), "dont", label);
+});
+
+test("a typed scale leaves out the lines outside it", () => {
+  const found = parseRows("teacher\tai\n4\t4\n55\t4\n1\t0\n5\t6");
+  const narrowed = leaveOutsideScale(found, { lowest: 1, highest: 6 });
+  assert.deepEqual(narrowed.rows.map((r) => r.line), [2, 5]);
+  assert.deepEqual(narrowed.problems, [
+    { line: 3, text: "55\t4", reason: "outside_scale" }, { line: 4, text: "1\t0", reason: "outside_scale" }]);
+  assert.deepEqual(leaveOutsideScale(found, { lowest: null, highest: 6 }).rows.map((r) => r.line), [2, 4, 5]);
+  assert.deepEqual(leaveOutsideScale(found, { lowest: null, highest: null }).rows, found.rows);
+});
+
+test("four columns without a header, the last in numbers, are a question", () => {
+  const two = essays(40, (i) => `${i}\t4\t4\t5`);
+  assert.equal(parseRows(two).columns.doubt, "names");
+  assert.equal(parseRows(essays(40, (i) => `${i}\t4\t4\tB`)).columns.doubt, null);
+});
+
+test("remarks in a column without a heading cost no line", () => {
+  const found = parseRows("id\tteacher\tai\t\n1\t5\t2\tfar off\n2\t4\t4\t");
+  assert.deepEqual([found.rows.length, found.problems, found.columns.doubt], [2, [], null]);
+  assert.deepEqual(found.columns.names, ["id", "teacher", "ai", null]);
+  // Empty cells after unnamed marks don't count as columns to guess among.
+  assert.deepEqual(chosen(parseRows("Mr Chan\tGemini\t\n5\t4\t").columns), [null, 0, 1, null]);
+});
+
+test("the same essays twice under a header are a question", () => {
+  const rows = essays(15, (i) => `${i}\t4\t4\tA`);
+  assert.equal(parseRows(`id\tteacher\tai\tclass\n${rows}\n${rows}`).columns.doubt, "twice");
+  assert.equal(parseRows(`id\tteacher\tai\tclass\n${rows}\n${rows.replaceAll("A", "B")}`).columns.doubt, null);
+  assert.equal(parseRows(`id\tteacher\tai\tclass\n${rows}\n${rows}`, { id: 0, teacher: 1, ai: 2, group: 3 }).twice, true);
+});
+
+test("1,200 is not read as 1.2", () => {
+  for (const sep of ["\t", ";"]) {
+    const found = parseRows(`teacher${sep}ai\n1,200${sep}990\n7,5${sep}6,25`);
+    assert.deepEqual(found.problems, [{ line: 2, text: `1,200${sep}990`, reason: "thousands", cell: "1,200" }]);
+    assert.deepEqual([found.rows[0].teacher, found.rows[0].ai], [7.5, 6.25]);
+  }
+  // A first line of thousands is data, not a header.
+  assert.deepEqual(why("1,200\t1,250\n5\t4"), [[1, "thousands"]]);
+});
+
+test("a line break inside a quoted cell keeps the row together", () => {
+  const found = parseRows('id\tremark\t"Teacher\'s\nmark"\tAI\tgap\n1\tfine\t5\t4\t1\n2\t"weak\nvery weak"\t6\t2\t4\n3\tok\t3\t3\t0');
+  assert.deepEqual(found.problems, []);
+  assert.deepEqual(found.rows.map((r) => [r.line, r.id, r.teacher, r.ai]), [[3, "1", 5, 4], [4, "2", 6, 2], [6, "3", 3, 3]]);
+});
+
+test("a quote that never closes swallows nothing", () => {
+  const found = parseRows('id\tteacher\tai\tremark\n1\t5\t4\t"stray\n2\t3\t3\tok\n3\t2\t2\t"end"');
+  assert.deepEqual(found.rows.map((r) => r.line), [2, 3, 4]);
+});
+
+test("more than a tenth of the lines unread is a question", () => {
+  const text = (good, bad) => `teacher\tai\n${essays(good, () => "4\t4")}\n${essays(bad, () => "4\terror")}`;
+  assert.equal(parseRows(text(90, 10)).columns.doubt, null);
+  assert.equal(parseRows(text(89, 11)).columns.doubt, "unread");
+  assert.deepEqual(tooManyUnread(parseRows(text(60, 40))), { unread: 40, all: 100 });
+  assert.equal(tooManyUnread(parseRows(`id\tteacher\tai\n${numbered(20)}\n\t9\t9\nTotal\t4\t4\nAverage\t4\t4`)), null);
+});
+
+test("a separator inside quotes doesn't pick the separator", () => {
+  const found = parseRows('teacher,ai,class\n5,4,"A; set 1"\n3,3,"B; set 2"');
+  assert.deepEqual(found.problems, []);
+  assert.deepEqual(found.rows.map((r) => r.group), ["A; set 1", "B; set 2"]);
+});
+
+test("班級 names the group", () => {
+  assert.equal(parseRows("老師\tAI\t班級\n5\t4\t甲").rows[0].group, "甲");
+});
+
+test("no findLastIndex, which older browsers lack", () => {
+  assert.doesNotMatch(readFileSync(new URL("../../web/rows.js", import.meta.url), "utf8"), /findLast/);
 });

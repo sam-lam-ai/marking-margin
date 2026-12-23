@@ -68,8 +68,8 @@ export function within(a, b, step) {
   return share(a, b, (x, y) => Math.abs(x - y) <= step + SLACK);
 }
 
-// A small seeded random generator (mulberry32), so that a page shows the same interval every time.
-function generator(seed) {
+/** A small seeded random generator (mulberry32), so that a page shows the same interval every time. */
+export function generator(seed) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

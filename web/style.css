@@ -81,7 +81,7 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; tab
 .verdict p { margin: .35rem 0; }
 .verdict .reason { font-weight: 600; }
 .verdict .copy { color: var(--muted); }
-.verdict button { margin-top: .5rem; }
+#ask-lines button, #ask-table button { margin: .25rem 0 .75rem; }
 .warn { color: var(--warn); font-weight: 600; }
 .error { color: var(--error); font-weight: 600; }
 fieldset { margin: 1rem 0; border: 1px solid var(--line); border-radius: .5rem; min-width: 0; }

@@ -9,14 +9,14 @@ import { fileURLToPath } from "node:url";
 
 import { findChrome, openPage } from "./chrome.mjs";
 import { serve } from "./serve.mjs";
+import { makeFolder, removeFolder } from "./with-page.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const PYTHON = join(ROOT, ".venv", "Scripts", "python.exe");
-const SITE = join(ROOT, "var", "check", "site");
 const SHOTS = join(ROOT, "var", "shots");
 const skip = !findChrome() ? "Chrome not found" : !existsSync(PYTHON) ? "no Python environment" : false;
 
-let server, page;
+let server, page, folder;
 
 const text = (selector) => page.evaluate(`document.querySelector(${JSON.stringify(selector)}).innerText`);
 const count = (selector) => page.evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
@@ -57,9 +57,11 @@ const lines = (n, line) => Array.from({ length: n }, (_, i) => line(i)).join("\n
 
 before(async () => {
   if (skip) return;
+  folder = makeFolder({}); // a new one each time, so that nothing left by an earlier build is served
+  const site = join(folder, "site");
   execFileSync(PYTHON, ["-c", "import sys; from pathlib import Path; import build_site; build_site.build(Path(sys.argv[1]))",
-    SITE], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
-  server = await serve(SITE);
+    site], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  server = await serve(site);
   page = await openPage(server.url + "check.html");
   await page.waitFor("!document.getElementById('old')", 10_000);
 });
@@ -67,6 +69,7 @@ before(async () => {
 after(async () => {
   await page?.close();
   await server?.close();
+  if (folder) await removeFolder(folder);
 });
 
 test("the browser's language picks the first view", { skip }, async () => {
@@ -86,9 +89,21 @@ test("the example gives a verdict, one flagged class and the figures", { skip },
   const verdictBox = await text("#verdict");
   for (const wanted of ["Can serve as a second opinion", "A second opinion, not a grade. The teacher decides.",
     "Passing never means that the AI can mark alone.", "Essays used: 100.", "invented marks",
-    "groups concerned: 1."]) assert.ok(verdictBox.includes(wanted), wanted);
+    "Essays used: 100."]) assert.ok(verdictBox.includes(wanted), wanted);
+  assert.equal(await text("#verdict .sign"), "✓");
+  assert.ok(verdictBox.includes("Agreement with the teacher is high enough."));
+  assert.ok(verdictBox.includes("clearly higher or lower than the teacher does: B."), verdictBox);
+  assert.match(await text("#read-count"), /first line was taken as column names/);
+  const cells = (selector) => page.evaluate(
+    `[...document.querySelector(${JSON.stringify(selector)}).cells].map((cell) => cell.textContent)`);
+  assert.deepEqual(await cells("#preview tbody tr"), ["2", "1", "5", "4", "A"]);
+  assert.deepEqual(await cells("#details tbody tr"), ["1", "5", "4", "1"]);
   const details = await text("#details");
-  assert.match(details, /Marked lower than the teacher does/);
+  // Shown to two places, away from the limits: agreement down (0.8431), differences out (-0.118).
+  for (const figure of ["0.84", "-0.12 standard deviations", "average is lower by 0.14"]) {
+    assert.ok(details.includes(figure), figure);
+  }
+  assert.match(details, /Marked lower than by the teacher/);
   assert.match(details, /No clear gap/);
   assert.equal(await count("#details tbody tr"), 12); // ten furthest and two classes
   assert.equal(await page.evaluate("Math.abs(Math.round(document.getElementById('verdict').getBoundingClientRect().top))"), 0);
@@ -96,6 +111,7 @@ test("the example gives a verdict, one flagged class and the figures", { skip },
   const rules = await text("#rules");
   assert.match(rules, /700 invented schools/);
   assert.match(rules, /in 97\.4% of schools/);
+  assert.match(rules, /at most 1\.5% of schools, with 30, 50, 100 or 200 essays/);
 });
 
 test("switching the language keeps the result", { skip }, async () => {
@@ -153,16 +169,125 @@ test("one column can't be both marks", { skip }, async () => {
   assert.equal(await count(".verdict.second"), 1);
 });
 
-test("the scale can be changed, and a wrong one is said", { skip }, async () => {
+test("the scale can be changed, and lines outside it are left out", { skip }, async () => {
   await fresh();
   await example();
   await choose("highest", "100");
   assert.match(await text("#details"), /Within 4\.95 of each other/);
-  await choose("highest", "4");
+  await choose("highest", "5");
   assert.match(await text("#scale-warning"), /outside this scale/);
+  assert.match(await text("#unread"), /Outside the scale you typed/);
   await choose("highest", "0");
   assert.match(await text("#scale-warning"), /must be above/);
   assert.match(await text("#details"), /Within 1 of each other/);
+  await paste(lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`));
+  assert.equal(await page.evaluate("document.getElementById('highest').value"), "");
+});
+
+test("checking the same marks again keeps what the visitor has set", { skip }, async () => {
+  await fresh();
+  await example();
+  await choose("highest", "6");
+  await choose("column-group", "");
+  await page.evaluate("document.getElementById('input-form').requestSubmit()");
+  assert.equal(await page.evaluate("document.getElementById('column-group').value"), "");
+  assert.equal(await page.evaluate("document.getElementById('highest').value"), "6");
+  assert.match(await text("#verdict"), /invented marks/);
+  assert.doesNotMatch(await text("#details"), /By group/);
+});
+
+// Two teachers who agree, then a weak AI: the guess reads the second teacher as the AI.
+const twoTeachers = lines(100, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}\t${1 + ((i * 5 + 2) % 6)}`);
+
+test("a second marker is asked about, and the corrected column survives the main button", { skip }, async () => {
+  await fresh();
+  await paste(twoTeachers);
+  assert.match(await text("#verdict"), /Check the columns first/);
+  await choose("column-ai", "3");
+  await click("#confirm");
+  assert.equal(await text("#verdict .sign"), "✕");
+  await page.evaluate("document.getElementById('input-form').requestSubmit()");
+  assert.equal(await text("#verdict .sign"), "✕");
+});
+
+test("the button stands below the table that it asks about", { skip }, async () => {
+  const below = (table) => page.evaluate(`document.getElementById("confirm").getBoundingClientRect().top
+    >= document.getElementById(${JSON.stringify(table)}).getBoundingClientRect().bottom`);
+  await fresh();
+  await paste(twoTeachers);
+  assert.equal(await below("preview"), true);
+  await paste("teacher\tai\n4\t4\n4\terror");
+  assert.equal(await below("unread"), true);
+});
+
+const withHeader = (n, line) => `id\tteacher\tai\n${lines(n, line)}`;
+
+test("essays pasted twice are asked about", { skip }, async () => {
+  await fresh();
+  const essays = lines(20, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`);
+  await paste(`id\tteacher\tai\n${essays}\n${essays}`);
+  assert.match(await text("#verdict"), /appear twice/);
+  assert.equal(await text("#details"), "");
+  await click("#confirm");
+  assert.match(await text("#verdict"), /Essays used: 40\./);
+});
+
+test("many unread lines hold the verdict until the visitor goes on without them", { skip }, async () => {
+  await fresh();
+  await paste(withHeader(100, (i) => `${i + 1}\t${1 + (i % 6)}\t${i < 60 ? "error" : 1 + (i % 6)}`));
+  assert.match(await text("#verdict"), /60 of 100 lines couldn't be read/);
+  assert.equal(await text("#details"), "");
+  assert.equal(await text("#confirm"), "Go on without them");
+  await click("#confirm");
+  assert.match(await text("#verdict"), /Lines that could not be read: 60\./);
+  // A narrower scale leaves out more lines than were agreed to, so the question comes back.
+  await choose("highest", "3");
+  assert.match(await text("#verdict"), /couldn't be read\. If the AI gave no mark/);
+});
+
+test("a total line is named and not counted", { skip }, async () => {
+  await fresh();
+  await paste(withHeader(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`) + "\nTotal\t136\t136\n\t1,200\t3");
+  assert.match(await text("#verdict"), /Essays used: 40\./);
+  const unread = await text("#unread");
+  assert.match(unread, /Looks like a total or average, not an essay/);
+  assert.match(unread, /“1,200” can mean 1200 or 1\.2\. Write it without the comma\./);
+});
+
+test("a column without a heading is offered by its number", { skip }, async () => {
+  await fresh();
+  await paste("id\tteacher\tai\t\n1\t4\t4\tfar off");
+  assert.match(await text("#column-group"), /Column 4/);
+});
+
+test("what is pasted is shown as text, never as HTML", { skip }, async () => {
+  await fresh();
+  await paste("teacher\tai\tclass\n" + lines(30, () => "4\t5\t<b>x</b>") + "\n" + lines(30, (i) => `${1 + (i % 6)}\t3\t<i>y</i>`));
+  assert.match(await text("#details"), /<b>x<\/b>/);
+  assert.equal(await count("main td b, main td i, #verdict b, #verdict i"), 0);
+});
+
+test("the Chinese sentences run on without spaces", { skip }, async () => {
+  await fresh();
+  await click("#toggle");
+  await example();
+  assert.doesNotMatch(await text("#read-count"), /。 /);
+});
+
+test("the address names the language, and the links carry it", { skip }, async () => {
+  await fresh();
+  const links = () => page.evaluate("[...document.querySelectorAll('a[href*=\".html\"]')].map((a) => a.getAttribute('href'))");
+  await click("#toggle");
+  assert.equal(await page.evaluate("location.search"), "?lang=zh");
+  assert.deepEqual((await links()).sort(),
+    ["check.html?lang=zh", "index.html?lang=zh", "trust.html?lang=zh", "trust.html?lang=zh"]);
+  for (const [query, wanted] of [["?lang=zh", "zh-Hant"], ["?lang=en", "en"], ["?lang=fr", "en"]]) {
+    await page.evaluate("window.stale = true");
+    await page.cdp("Page.navigate", { url: server.url + "check.html" + query });
+    await page.waitFor("document.readyState === 'complete' && !document.getElementById('old') && !window.stale", 10_000);
+    assert.equal(await lang(), wanted, query);
+  }
+  assert.equal(await page.evaluate("localStorage.length + sessionStorage.length + document.cookie.length"), 0);
 });
 
 test("changing the marks takes the old verdict away", { skip }, async () => {
@@ -201,6 +326,15 @@ test("phone and desktop, light and dark, both languages: no sideways scrolling",
           "[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
         assert.ok(scroll <= inner && inner <= width, `${name}: ${scroll} wide in ${inner}`);
         await shot(`${name}-unread`, true);
+        const essays = lines(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`);
+        for (const [kind, marks] of [["total", `id\tteacher\tai\n${essays}\nTotal\t136\t136`],
+          ["columns", twoTeachers], ["many", `id\tteacher\tai\n${essays}\n${lines(8, (i) => `${i + 41}\t4\terror`)}`]]) {
+          await paste(marks);
+          await shot(`${name}-${kind}`, false);
+          await shot(`${name}-${kind}-whole`, true);
+          const wide = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+          assert.ok(wide <= 0, `${name} ${kind}: ${wide}`);
+        }
       }
     }
   }

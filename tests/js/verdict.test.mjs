@@ -144,3 +144,11 @@ test("the example can serve as a second opinion, with one class marked different
   assert.equal(found.verdict, "second");
   assert.deepEqual(found.groups.map((g) => g.flagged), [false, true]);
 });
+
+test("a group's gap is in standard deviations of all the teachers' marks, and 0.15 of them is enough", () => {
+  const teacher = [...Array(600).fill(3), ...Array.from({ length: 600 }, (_, i) => (i % 2 ? 1 : 5))];
+  const ai = teacher.map((t, i) => (i < 600 && i % 4 === 0 ? t + 1 : t)); // a quarter mark up in the narrow group
+  const [narrow] = checkMarker(rows(teacher, ai, (i) => (i < 600 ? "narrow" : "wide")), SCALE).groups;
+  assert.ok(Math.abs(narrow.diff.value - 0.25 / Math.sqrt(2)) < 1e-9, String(narrow.diff.value)); // 0.177
+  assert.equal(narrow.flagged, true);
+});

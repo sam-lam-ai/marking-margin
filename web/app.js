@@ -16,6 +16,16 @@ export function fill(text, values = {}) {
   return text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
 }
 
+/** The address of a page that opens in the same language. Nothing is stored, so the address carries it. */
+const address = (page, lang) => `${page}?lang=${lang}`;
+
+/** The language named in the address, else the browser's. */
+function firstLanguage() {
+  const asked = new URLSearchParams(location.search).get("lang");
+  if (asked === "en" || asked === "zh") return asked;
+  return navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
 function frame(strings, lang, change) {
   const here = location.pathname.split("/").pop() || "index.html";
   const toggle = el("button", {
@@ -27,7 +37,7 @@ function frame(strings, lang, change) {
     document.getElementById("toggle").focus();
   });
   const links = PAGES.map(([page, key]) =>
-    el("a", { href: page, ...(page === here ? { "aria-current": "page" } : {}) }, strings[key]));
+    el("a", { href: address(page, lang), ...(page === here ? { "aria-current": "page" } : {}) }, strings[key]));
   document.getElementById("top").replaceChildren(el("div", { class: "wrap" }, [
     el("div", { class: "bar" }, [el("p", { class: "brand" }, strings["site.name"]), toggle]),
     el("nav", { "aria-label": strings["nav.label"] }, links),
@@ -38,7 +48,8 @@ function frame(strings, lang, change) {
 
 /**
  * Load the texts, pick the language from the browser and draw the frame. render(strings, lang) places the page's own
- * words; it runs again each time the visitor switches the language. Elements with data-text="key" are filled here.
+ * words; it runs again each time the visitor switches the language. Elements with data-text="key" are filled here, and
+ * links with data-page="name.html" are pointed at that page.
  */
 export async function startPage(render) {
   const old = document.getElementById("old");
@@ -50,15 +61,17 @@ export async function startPage(render) {
     throw error;
   }
   old.remove();
-  let lang = navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+  let lang = firstLanguage();
   const draw = () => {
     const strings = texts[lang];
     document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
     frame(strings, lang, () => {
       lang = lang === "en" ? "zh" : "en";
+      history.replaceState(null, "", address(location.pathname, lang));
       draw();
     });
     for (const node of document.querySelectorAll("[data-text]")) node.textContent = strings[node.dataset.text];
+    for (const link of document.querySelectorAll("[data-page]")) link.href = address(link.dataset.page, lang);
     render(strings, lang);
   };
   draw();

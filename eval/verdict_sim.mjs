@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { checkMarker, qwk, smd } from "../web/stats.js";
+import { checkMarker, generator, qwk, smd } from "../web/stats.js";
 
 const SCHOOLS = 700;
 const SIZES = [30, 50, 100, 200];
@@ -18,16 +18,9 @@ const VERDICTS = ["few", "dont", "second", "unclear"];
 // The true agreement each marker is to have; "too_high" is the good one, shifted by a true difference of a third.
 const MARKERS = { good: { qwk: 0.8 }, borderline: { qwk: 0.7 }, weak: { qwk: 0.51 }, too_high: { qwk: 0.8, smd: 1 / 3 } };
 
-/** Standard normal draws from a small seeded generator (mulberry32, then Box and Muller). */
+/** Standard normal draws from the page's seeded generator, by Box and Muller's method. */
 function normals(seed) {
-  let state = seed >>> 0;
-  const uniform = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const uniform = generator(seed);
   return () => Math.sqrt(-2 * Math.log(1 - uniform())) * Math.cos(2 * Math.PI * uniform());
 }
 

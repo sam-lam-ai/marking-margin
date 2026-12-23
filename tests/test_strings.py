@@ -60,6 +60,30 @@ def test_every_key_the_pages_name_exists():
     assert used and sorted(used - set(EN)) == []
 
 
+def test_every_reason_verdict_and_question_has_its_words():
+    """These keys are put together while the page runs, so the check above can't see them."""
+    stats = (ROOT / "web" / "stats.js").read_text(encoding="utf-8")
+    reasons = set(re.findall(r'push\("(\w+)"\)', stats))
+    reasons |= {reason for found in re.findall(r"reasons: \[([^\]]*)\]", stats) for reason in re.findall(r"\w+", found)}
+    assert len(reasons) == 11
+    problems = ["extra_cells", "no_teacher", "no_ai", "teacher_not_number", "ai_not_number", "summary", "thousands",
+                "outside_scale"]
+    doubts = ["names", "repeats", "twice", "unread"]
+    keys = [*(f"reason.{key}" for key in reasons), *(f"problem.{key}" for key in problems),
+            *(f"result.doubt_{key}" for key in doubts),
+            *(f"verdict.{key}" for key in ["few", "dont", "second", "unclear"])]
+    assert sorted(set(keys) - set(EN)) == []
+
+
+def test_the_page_keeps_its_content_policy_and_its_line_for_old_browsers():
+    page = (ROOT / "web" / "check.html").read_text(encoding="utf-8")
+    assert ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; "
+            "connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'") in page
+    assert 'http-equiv="Content-Security-Policy"' in page
+    assert "If this line stays, your browser is too old for this page." in page
+    assert "如果一直看到這一行，代表瀏覽器太舊，未能顯示此頁。" in page
+
+
 def test_our_marker_still_shows_why_to_check():
     """The check page says ours did no better than counting words on Chinese students' exam essays."""
     school = json.loads((ROOT / "eval" / "results" / "school.json").read_text(encoding="utf-8"))

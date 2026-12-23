@@ -530,3 +530,44 @@ command: their passwords are public. Git history shows an earlier result only if
 
 One slip before the run: a throwaway check script loaded the whole raw-ratings file, test rows included, before keeping
 the practice rows; nothing from the test rows was used, printed or saved.
+
+## The check page
+
+The rules of the verdict are those of the design. The decisions below are about reading a pasted table, so that a verdict
+is not worked out from a table that was misread.
+
+Decision: the verdict is held back until the visitor confirms the columns when they are a guess. That is: a header that
+doesn't name exactly one teacher's and one AI column; more than four columns without a header; four columns without a
+header whose last one holds numbers; or essay numbers that repeat without a header. Choosing another column does not
+count as confirming.
+Reason: a second human marker, or marks with decimal commas, otherwise read as a good AI without a word.
+
+Decision: essay numbers that appear twice in the same group, under a header, are asked about.
+Reason: the same marks pasted twice pass the rule of 30 essays with half as many, and narrow the intervals.
+
+Decision: when more than a tenth of the lines can't be read (summary lines not counted), the verdict is held back until
+the visitor goes on without them.
+Reason: an AI that fails on many essays must not pass on the rest without being asked about.
+
+Decision: a line labelled as a total, average or similar, with no essay number of its own, is named and not counted.
+Without a number column, a label on more than a tenth of the lines is an ordinary value. "Max", "Min" and "Sum" are also
+names, so they count only in the last five lines. From the tenth line on, a line whose marks are the sums of the lines
+above is a total too.
+Reason: one total line can turn "don't rely on it yet" into "can serve as a second opinion".
+
+Decision: a comma followed by exactly three digits is not read, and a mark outside a scale that the visitor typed is not
+counted. Both lines are named.
+Reason: "1,200" may be 1200 or 1.2, and a mark off the scale is no essay's mark.
+
+Decision: a line with more cells than the table has columns is not read, and one column can't hold both marks.
+Reason: both show that the columns don't line up.
+
+Decision: the same text checked again keeps the chosen columns, the scale and what was confirmed.
+Reason: pressing the main button must not bring back a table that the visitor has corrected.
+
+Decision: at most 50 unread lines are listed, with the number of the others; the verdict box names at most five flagged
+groups.
+Reason: a long list would push the result off the screen.
+
+Decision: the language is carried in the address (`?lang=en` or `?lang=zh`), which wins over the browser's language.
+Reason: the choice has to survive a change of page, and nothing is stored on the device.

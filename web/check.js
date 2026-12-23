@@ -1,17 +1,21 @@
 // Page 3: a school pastes its own marks next to its AI marker's and gets a verdict. Nothing leaves the browser.
 import { el, fill, startPage } from "./app.js";
-import { parseRows } from "./rows.js";
+import { leaveOutsideScale, parseRows, tooManyUnread } from "./rows.js";
 import { checkMarker } from "./stats.js";
 
 const ROLES = ["id", "teacher", "ai", "group"];
 const SIGNS = { few: "…", dont: "✕", second: "✓", unclear: "?" };
-const SHOWN = 50; // unread lines listed, and group names spelt out, before "and more"
+const SHOWN = 50; // unread lines listed, and small groups named, before "and more"
+const NAMED = 5; // flagged groups named in the verdict box
 
 const byId = (id) => document.getElementById(id);
 
 // What the visitor has done; the page is drawn again from this after every change and language switch.
-let checked = null; // {text, columns: the visitor's choice or null, confirmed, example}
+// {text, example, columns: the visitor's choice or null, and what has been agreed to: confirmed (the columns),
+// different (no essay pasted twice), goneOn (the number of unread lines to go on without)}
+let checked = null;
 let strings;
+let language;
 let simulation; // eval/results/verdict_sim.json, or null if it couldn't be loaded
 
 const t = (key, values) => fill(strings[key], values);
@@ -43,35 +47,46 @@ function box(kind, sign, title, lines, extra = []) {
   ]);
 }
 
-/** The scale the visitor set, or the smallest and largest marks found; also shows what is wrong with it. */
-function scale(rows) {
-  const marks = rows.flatMap((row) => [row.teacher, row.ai]);
+const marksOf = (rows) => rows.flatMap((row) => [row.teacher, row.ai]);
+
+/** The ends of the scale that the visitor typed (null: not typed), and both null when they can't be right. */
+function typedScale(rows) {
+  const marks = marksOf(rows);
   const found = { lowest: Math.min(...marks), highest: Math.max(...marks) };
-  const set = {};
+  const typed = {};
   for (const end of ["lowest", "highest"]) {
-    byId(end).placeholder = String(found[end]);
-    set[end] = byId(end).value === "" ? found[end] : Number(byId(end).value);
+    byId(end).placeholder = rows.length ? String(found[end]) : "";
+    typed[end] = byId(end).value === "" ? null : Number(byId(end).value);
   }
-  const typed = byId("lowest").value !== "" || byId("highest").value !== "";
-  let warning = "";
-  let used = set;
-  if (typed && !(set.highest > set.lowest)) {
-    warning = t("scale.wrong");
-    used = found;
-  } else if (found.lowest < set.lowest || found.highest > set.highest) warning = t("scale.outside");
-  byId("scale-warning").textContent = warning;
-  return used;
+  const wrong = (typed.lowest !== null || typed.highest !== null)
+    && !((typed.highest ?? found.highest) > (typed.lowest ?? found.lowest));
+  byId("scale-warning").textContent = wrong ? t("scale.wrong") : "";
+  return wrong ? { lowest: null, highest: null } : typed;
 }
+
+/** The scale for the figures: what was typed, else the smallest and largest marks. */
+function scale(rows, typed) {
+  const marks = marksOf(rows);
+  return { lowest: typed.lowest ?? Math.min(...marks), highest: typed.highest ?? Math.max(...marks) };
+}
+
+const reasonText = ({ reason, cell }) => t(`problem.${reason}`, cell === undefined ? {}
+  : { cell, whole: cell.replace(",", ""), decimal: Number.parseFloat(cell.replace(",", ".")) });
+
+/** Sentences one after another; Chinese ones need no space between them. */
+const sentences = (parts) => parts.join(language === "zh" ? "" : " ");
 
 function drawRead(found) {
   const { rows, problems, columns } = found;
   byId("read").hidden = false;
   const header = columns.names.some((name) => name !== null);
-  byId("read-count").textContent = t("read.count", { n: rows.length, bad: problems.length })
-    + (header ? ` ${t("read.header")}` : "")
-    + (checked.example ? ` ${t("check.example_note")}` : "");
+  byId("read-count").textContent = sentences([
+    t("read.count", { n: rows.length, bad: problems.length }),
+    ...(header ? [t("read.header")] : []),
+    ...(checked.example ? [t("check.example_note")] : []),
+  ]);
 
-  const listed = problems.slice(0, SHOWN).map((p) => [p.line, p.text.replaceAll("\t", "  |  "), t(`problem.${p.reason}`)]);
+  const listed = problems.slice(0, SHOWN).map((p) => [p.line, p.text.replaceAll("\t", "  |  "), reasonText(p)]);
   byId("unread").replaceChildren(...(problems.length ? [
     el("h3", {}, t("read.unread_title")),
     table([t("read.line"), t("read.text"), t("read.why")], listed),
@@ -113,12 +128,12 @@ function figureList(found) {
 }
 
 function groupSection(groups) {
-  if (!groups.length) return [];
   const judged = groups.filter((group) => group.diff !== null);
   const small = groups.filter((group) => group.n < 30).map((group) => `${group.name} (${group.n})`);
   const list = small.slice(0, SHOWN).join(", ")
     + (small.length > SHOWN ? ` ${t("groups.more", { n: small.length - SHOWN })}` : "");
   const finding = ({ diff, flagged }) => t(!flagged ? "groups.clear" : diff.value > 0 ? "groups.higher" : "groups.lower");
+  if (!judged.length && !small.length) return [];
   return [
     el("h2", {}, t("groups.title")),
     el("p", {}, t("groups.intro")),
@@ -149,13 +164,19 @@ function drawDetails(found) {
   );
 }
 
+/** The first few names, then how many more. */
+function nameList(names) {
+  const more = names.length > NAMED ? ` ${t("groups.more", { n: names.length - NAMED })}` : "";
+  return names.slice(0, NAMED).join(t("list.separator")) + more;
+}
+
 function drawVerdict(found, unread) {
-  const flagged = found.groups.filter((group) => group.flagged).length;
+  const flagged = found.groups.filter((group) => group.flagged).map((group) => group.name);
   const lines = [
     ...found.reasons.map((reason) => [t(`reason.${reason}`), "reason"]),
     [t("result.from", { n: found.n })],
     ...(unread ? [[t("result.unread", { n: unread }), "warn"]] : []),
-    ...(flagged ? [[t("result.groups_flagged", { n: flagged }), "warn"]] : []),
+    ...(flagged.length ? [[t("result.groups_flagged", { names: nameList(flagged) }), "warn"]] : []),
     ...(checked.example ? [[t("check.example_note"), "note"]] : []),
     [t("copy.every_result"), "copy"],
     [t("result.never"), "copy"],
@@ -164,42 +185,66 @@ function drawVerdict(found, unread) {
 }
 
 /** Show a box in place of a verdict, without any figures. */
-function hold(title, text, extra = []) {
-  byId("verdict").replaceChildren(box("unclear", "?", title, [[text]], extra));
+function hold(title, text) {
+  byId("verdict").replaceChildren(box("unclear", "?", title, [[text]]));
   byId("details").replaceChildren();
 }
 
+/** Hold the verdict until the visitor presses the button, which stands below the table in question. */
+function ask(place, title, text, label, agree) {
+  hold(title, text);
+  const button = el("button", { type: "button", id: "confirm" }, label);
+  button.addEventListener("click", () => {
+    agree();
+    draw();
+    showVerdict();
+    byId("verdict").focus(); // the button that had the focus is gone
+  });
+  byId(place).replaceChildren(button);
+}
+
+/** The verdict and the figures, or the first thing that the visitor has to settle before them. */
+function drawResult(found, typed) {
+  const { rows, problems, columns, twice } = found;
+  const guess = parseRows(checked.text).columns.doubt; // what had to be guessed before any choice of the visitor's
+  const unread = tooManyUnread(found);
+  if (columns.teacher !== null && columns.teacher === columns.ai) {
+    hold(t("result.doubt_title"), t("result.same_column"));
+  } else if ((guess === "names" || guess === "repeats") && !checked.confirmed) {
+    // Choosing another column doesn't lift the doubt; only saying that the table is right does.
+    ask("ask-table", t("result.doubt_title"), t(`result.doubt_${guess}`), t("result.confirm"),
+      () => { checked.confirmed = true; });
+  } else if (twice && !checked.different) {
+    ask("ask-table", t("result.twice_title"), t("result.doubt_twice"), t("result.different"),
+      () => { checked.different = true; });
+  } else if (unread && unread.unread > checked.goneOn) {
+    ask("ask-lines", t("result.unread_title"), t("result.doubt_unread", unread), t("result.go_on"),
+      () => { checked.goneOn = unread.unread; });
+  } else if (!rows.length) {
+    hold(t("read.title"), t("result.none"));
+  } else {
+    const result = checkMarker(rows, scale(rows, typed));
+    drawVerdict(result, problems.length);
+    drawDetails(result);
+  }
+}
+
 function draw() {
+  byId("ask-lines").replaceChildren();
+  byId("ask-table").replaceChildren();
   if (!checked) {
     byId("read").hidden = true;
     byId("verdict").replaceChildren();
     byId("details").replaceChildren();
     return;
   }
-  const found = parseRows(checked.text, checked.columns);
-  const { rows, problems, columns } = found;
+  const parsed = parseRows(checked.text, checked.columns);
+  byId("scale").hidden = !parsed.rows.length;
+  const typed = typedScale(parsed.rows);
+  const found = leaveOutsideScale(parsed, typed);
+  if (found.rows.length < parsed.rows.length) byId("scale-warning").textContent = t("scale.outside");
   drawRead(found);
-  byId("scale").hidden = !rows.length;
-  const { doubt } = parseRows(checked.text).columns; // what had to be guessed before any choice of the visitor's
-  if (columns.teacher !== null && columns.teacher === columns.ai) {
-    hold(t("result.doubt_title"), t("result.same_column"));
-  } else if (doubt && !checked.confirmed) {
-    // Choosing another column doesn't lift the doubt; only saying that the table is right does.
-    const confirm = el("button", { type: "button", id: "confirm" }, t("result.confirm"));
-    confirm.addEventListener("click", () => {
-      checked.confirmed = true;
-      draw();
-      showVerdict();
-      byId("verdict").focus(); // the button that had the focus is gone
-    });
-    hold(t("result.doubt_title"), t(`result.doubt_${doubt}`), [confirm]);
-  } else if (!rows.length) {
-    hold(t("read.title"), t("result.none"));
-  } else {
-    const result = checkMarker(rows, scale(rows));
-    drawVerdict(result, problems.length);
-    drawDetails(result);
-  }
+  drawResult(found, typed);
 }
 
 function drawSimulation() {
@@ -212,7 +257,7 @@ function drawSimulation() {
   const lines = [
     t("rules.sim_good_30", { share: percent(good.sizes[30].dont) }),
     t("rules.sim_good_100", { share: percent(good.sizes[100].second) }),
-    t("rules.sim_bad", { share: percent(passedBadly) }),
+    t("rules.sim_bad", { share: `${number(passedBadly * 100, 1, Math.ceil)}%` }), // rounded up, after "at most"
     t("rules.sim_border", { share: percent(borderline.sizes[100].second) }),
   ];
   byId("simulation").replaceChildren(
@@ -227,11 +272,15 @@ function showVerdict() {
   byId("verdict").scrollIntoView();
 }
 
+/** Read the marks in the box. The same marks again keep what the visitor has chosen and agreed to. */
 function check(example = false) {
   const text = byId("marks").value;
-  byId("lowest").value = "";
-  byId("highest").value = "";
-  checked = text.trim() === "" ? null : { text, columns: null, confirmed: false, example };
+  if (checked?.text !== text) {
+    byId("lowest").value = "";
+    byId("highest").value = "";
+    checked = text.trim() === "" ? null
+      : { text, example, columns: null, confirmed: false, different: false, goneOn: 0 };
+  }
   draw();
   if (checked) showVerdict();
 }
@@ -253,6 +302,7 @@ byId("example").addEventListener("click", async () => {
     return;
   }
   byId("marks").value = await response.text();
+  checked = null; // the example starts afresh
   check(true);
 });
 for (const role of ROLES) {
@@ -269,8 +319,9 @@ for (const end of ["lowest", "highest"]) byId(end).addEventListener("change", dr
 const results = fetch("results/verdict_sim.json").then((response) => response.json()).catch(() => null);
 results.then((found) => {
   simulation = found;
-  startPage((texts) => {
+  startPage((texts, lang) => {
     strings = texts;
+    language = lang;
     document.title = `${t("check.title")} · ${t("site.name")}`;
     drawSimulation();
     draw();
