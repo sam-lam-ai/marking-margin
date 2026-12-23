@@ -129,32 +129,47 @@ def sure(mark):
 
 
 def test_relabelling_when_probabilities_are_extreme():
-    written = [2, 3, 4, 5] * 10
-    human = [1, 2, 3, 4] * 10  # the model's scale sits one mark high
-    marks = [sure(m) for m in written]
-    second = run_llm.tune_second(marks, human)
-    assert second["kind"] == "relabel"
-    assert run_llm.best_map(written, human) == (1, 1, 2, 3, 4, 6)  # the smallest change among equally good maps
+    marks = [sure(m) for m in [2, 3, 4, 5] * 10]
+    second = run_llm.tune_second(marks, [1, 2, 3, 4] * 10)  # the model's scale sits one mark high
     assert llm.adjusted(marks[:4], {"second": second, "missing": 2.5}) == [1, 2, 3, 4]
+
+
+def test_a_shifted_scale_does_not_decide_the_prompt():
+    human = [1, 2, 3, 4] * 10
+    essays = [llm.Essay(str(n), "", "topic", "newer", mark, {}, "dev") for n, mark in enumerate(human)]
+    figures = {"rubric": run_llm.dev_figures(essays, [sure(m) for m in [2, 1, 3, 4] * 10], 2.5),  # two marks swapped
+               "examples": run_llm.dev_figures(essays, [sure(m + 2) for m in human], 2.5)}  # in order, but too high
+    assert figures["rubric"]["written"]["qwk"] > figures["examples"]["written"]["qwk"]
+    assert run_llm.choose(figures) == "examples"
+    assert figures["examples"]["second"]["qwk"] == 1.0
+
+
+def test_the_examples_are_newer_fit_essays(monkeypatch):
+    def essay(name, mark, words, kind="newer", split="fit"):
+        return llm.Essay(name, " ".join(["word"] * words), "topic", kind, mark, {}, split)
+
+    pool = [essay(f"{m}{n:+}", m, 100 * m + n) for m in range(1, 7) for n in (-70, -5, 0, 5, 70)]
+    pool += [essay(f"older {m}", m, 100 * m, kind="older") for m in range(1, 7)] * 9
+    pool += [essay(f"dev {m}", m, 100 * m, split="dev") for m in range(1, 7)] * 9
+    monkeypatch.setattr(llm, "load_overall", lambda: pool)
+    llm.examples.cache_clear()
+    chosen = llm.examples()
+    llm.examples.cache_clear()
+    assert [e.mark for e in chosen] == [1, 2, 3, 4, 5, 6]
+    assert all(e.kind == "newer" and e.split == "fit" for e in chosen)
 
 
 def test_the_average_mark_when_probabilities_are_spread():
     probs = (0, 0.4, 0.6, 0, 0, 0)
     marks = [llm.LlmMark(3, probs)] * 4 + [llm.LlmMark(4, (0, 0, 0.4, 0.6, 0, 0))] * 4
     second = run_llm.tune_second(marks, [2] * 4 + [3] * 4)
-    assert second["kind"] == "average"
     assert llm.adjusted(marks, {"second": second, "missing": 2.5}) == [2] * 4 + [3] * 4
 
 
 def test_a_missing_mark_counts_as_the_dev_mean():
-    settings = {"second": {"kind": "relabel", "map": [1, 2, 3, 4, 5, 6]}, "missing": 2.9}
+    settings = {"second": {"cuts": [1.5, 2.5, 3.5, 4.5, 5.5]}, "missing": 2.9}
     assert llm.adjusted([llm.LlmMark(None, ()), sure(4)], settings) == [2.9, 4]
     assert llm.written([llm.LlmMark(None, ()), sure(4)], 2.9) == [2.9, 4]
-
-
-def test_there_are_462_maps_that_never_fall():
-    assert len(run_llm.MAPS) == 462
-    assert all(list(m) == sorted(m) and len(m) == 6 for m in run_llm.MAPS)
 
 
 def test_the_length_check_is_not_fooled_by_blank_space():
@@ -163,3 +178,11 @@ def test_the_length_check_is_not_fooled_by_blank_space():
     spelt_out = "extraordinarily " * 200  # fewer words, more characters once the blanks are squeezed out
     longest = run_llm.longest_texts([padded, wordy, spelt_out, "short"])
     assert longest == {"most_words": wordy, "most_characters": spelt_out}
+
+
+def test_the_model_is_recorded_with_its_quantisation(monkeypatch):
+    answers = {"/api/version": {"version": "1.2"}, "/api/tags": {"models": [
+        {"name": "another", "digest": "x", "details": {"quantization_level": "F16"}},
+        {"name": llm.MODEL, "digest": "abc", "details": {"quantization_level": "Q4_K_M"}}]}}
+    monkeypatch.setattr(llm, "_call", answers.__getitem__)
+    assert llm.server_info() == {"digest": "abc", "quantization_level": "Q4_K_M", "ollama_version": "1.2"}

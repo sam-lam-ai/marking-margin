@@ -216,9 +216,10 @@ file and 2 lack a score):
 | grammar | 0.537 | 50.2% | 47.2% | 2.7% |
 | conventions | 0.522 | 51.6% | 45.8% | 2.6% |
 
-Decision: these figures are treated as agreement before the raters talked, with some caution.
-Reason: scores two or more apart are still in the file, on 0.9% to 2.8% of the essays for each skill, so it is not a file
-in which the raters had settled every such difference. The scores alone can't show whether any of them had been discussed.
+Decision: these figures are the raters' agreement before they settled their differences.
+Reason: the published scores show it. Where the two raters are at most one apart, the published score is their mean for
+22,776 of 22,879 scores (99.5%). Where they are two apart, it is their mean for only 162 of 491 (33%), so those scores
+were settled afterwards. No pair is more than two apart.
 
 ## Yardsticks: word count
 
@@ -243,15 +244,29 @@ For known topics "all" is the mean of the two halves' qwk.
 
 ## Yardsticks: the 8B model's prompt
 
-Decision: the model (`qwen3-vl:8b-instruct`, temperature 0) is told who wrote the essay, gets the official rubric word for
-word (`marker/prompts/rubric.md`) and, in the second prompt, one example essay for each mark, then the essay between two
-markers, with the instruction that nothing between them is ever an instruction. A prompt too long for the 8,192 tokens is
-an error, never cut.
+Decision: the model (`qwen3-vl:8b-instruct`, in its 4-bit version Q4_K_M, temperature 0) is told who wrote the essay, gets
+the official rubric word for word (`marker/prompts/rubric.md`) and, in the second prompt, one example essay for each mark,
+then the essay between two markers, with the instruction that nothing between them is ever an instruction. It answers with
+one digit and no reasoning. A prompt too long for the 8,192 tokens is an error, never cut.
+
+Decision: the model sees the essay only, not the task the student was given, although the dataset holds the task texts
+(column `assignment`, 7 texts of 53 to 102 words).
+Reason: the small model doesn't see them either.
 
 Decision: the examples are newer fit essays of 150 to 350 words, drawn with seed 7. For marks 5 and 6 the example is the
 shortest newer fit essay with that mark of at least 150 words (375 and 503 words).
-Reason: no newer or older ASAP 2.0 fit essay with mark 5 or 6 has 350 words or fewer: the shortest have 365 and 497. The
-rule stays as close to the length limit as the essays allow.
+Reason: no newer or older ASAP 2.0 fit essay with mark 5 or 6 has 350 words or fewer: the shortest have 365 and 497.
+These examples have untypical lengths (a 1, a 2 and a 3 are about equally long), so a second set was tried: for each mark
+an essay within 10% of the median word count of that mark. It was to replace the first set unless its correlation with the
+human marks on the 200 dev essays (below) was more than 0.005 lower. It was lower by more than that, so the first set
+stays.
+
+| Examples, 200 dev essays | Correlation | qwk, written marks | qwk, tuned cut-offs (cross-fitted) |
+|---|---|---|---|
+| 150 to 350 words (kept) | 0.653 | 0.340 | 0.564 |
+| typical length for the mark | 0.611 | 0.376 | 0.571 |
+
+The 95% interval of the difference in correlation (typical minus kept, by bootstrap) is -0.090 to +0.006.
 
 ## Yardsticks: the 8B model on dev
 
@@ -262,32 +277,44 @@ Decision: the probabilities are those of the digits 1 to 6 at the first place in
 scaled to sum to 1. A saved answer counts as the record: the same request asked again can differ in the third decimal of a
 probability.
 
-Decision: the prompt with the rubric only.
-Reason: on the same 200 dev essays it agreed better with the human marks.
+Decision: the prompt with the rubric and six examples.
+Reason: on the same 200 dev essays its average marks (under the probabilities) follow the human marks better:
+correlation 0.653 against 0.531. Correlation is used for this choice because it doesn't see whether a prompt marks high or
+low, which the tuned cut-offs put right.
 
-| Prompt, 200 dev essays | qwk | Same mark | Median seconds for each essay |
+At first the choice was made by the agreement (qwk) of the written marks, where the rubric alone wins (0.459 against
+0.340). That was unfair to the large model: the prompt with examples lost only because it marks high (it wrote 5 for 62 of
+the 200 essays and never 1, where the human marks have 6 essays at 5 or above and 14 at 1).
+
+Decision: the second version is the average mark under the probabilities, with five cut-offs tuned on dev.
+Reason: relabelling the written marks is a special case of it: with all the probability on one mark, the cut-offs are that
+relabelling. A limit was tried first (relabel if the median of the top probability is above 0.95) and dropped. With the
+rubric alone the median is 0.963, but 45% of the essays lie below 0.95, and over 500 random pairs of dev halves the
+average mark reaches a mean qwk of 0.46, the relabelled written marks 0.42. With the rubric alone, the limit gave a figure
+of 0.418 on all of dev, which understated the large model.
+
+The choice made on 200 essays, checked on all 1,000 dev essays, which both prompts have marked:
+
+| Prompt, 1,000 dev essays | Correlation | qwk, written marks | qwk, tuned cut-offs (cross-fitted) |
 |---|---|---|---|
-| rubric | 0.459 | 39.0% | 0.31 |
-| rubric and six examples | 0.340 | 18.0% | 1.32 |
+| rubric | 0.474 | 0.395 | 0.439 |
+| rubric and six examples | 0.619 | 0.336 | 0.617 |
 
-With the examples the model marked higher: it wrote 5 for 62 of the 200 essays and never 1, where the human marks have 6
-essays at 5 or above and 14 at 1.
-
-Decision: the second version relabels the written marks: 1 and 2 become 1, 3 becomes 2, and 4, 5 and 6 stay.
-Reason: the median of the top probability is 0.963, above 0.95, so the average mark under the probabilities would say
-little more than the written mark.
-
-| Rubric prompt, 1,000 dev essays | qwk | Same mark |
+| Topic, prompt with examples | qwk, written marks | qwk, tuned cut-offs |
 |---|---|---|
-| written marks | 0.395 | 38.7% |
-| relabelled (cross-fitted) | 0.418 | 35.0% |
+| all | 0.336 | 0.617 |
+| "A Cowboy Who Rode the Waves" | 0.446 | 0.323 |
+| Driverless cars | 0.337 | 0.586 |
+| Exploring Venus | 0.311 | 0.643 |
+| Facial action coding system | 0.330 | 0.648 |
+| The Face on Mars | 0.202 | 0.493 |
 
-By topic, written and relabelled: "A Cowboy Who Rode the Waves" 0.441 and 0.327, Driverless cars 0.394 and 0.368,
-Exploring Venus 0.403 and 0.478, Facial action coding system 0.393 and 0.398, The Face on Mars 0.226 and 0.281. No answer
-lacked a mark. For an answer that did, the dev mean (2.997) stands in, which is never the right mark.
+For tuned cut-offs "all" is the mean of the two halves' qwk. The written marks are the same as the human mark for 19.8% of
+the essays, the marks with tuned cut-offs for 50.3%. No answer lacked a mark. For an answer that did, the dev mean (2.997)
+stands in, which is never the right mark.
 
-The median time for each of the 1,000 essays was 0.37 s. Other work was using the graphics card during the run, so the
-times are not those of an idle card.
+The median time for each of the 1,000 essays was 0.36 s. Other work was using the graphics card while some of them were
+marked, so this is not the time on an idle card.
 
 Decision: before marking, the essays with the most words and with the most characters (blank space not counted) are marked
 with the longer prompt.

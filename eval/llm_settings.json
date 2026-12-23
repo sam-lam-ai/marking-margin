@@ -1,6 +1,7 @@
 {
   "model": "qwen3-vl:8b-instruct",
   "digest": "70e58e37beb15464e19aa903dedb2cba828b89c0fb186f75ff2738c7347b96eb",
+  "quantization_level": "Q4_K_M",
   "ollama_version": "0.40.25",
   "options": {
     "temperature": 0,
@@ -8,7 +9,7 @@
     "num_ctx": 8192,
     "num_predict": 2
   },
-  "prompt": "rubric",
+  "prompt": "examples",
   "example_ids": [
     "AAAOPP13416000292300",
     "AAAOPP13416000045188",
@@ -18,72 +19,99 @@
     "AAAOPP13416000179304"
   ],
   "second": {
-    "kind": "relabel",
-    "map": [
-      1,
-      1,
-      2,
-      4,
-      5,
-      6
+    "cuts": [
+      2.97,
+      3.96,
+      4.57,
+      5.004768890755754,
+      5.6
     ]
   },
-  "median_top_probability": 0.9633567147942098,
+  "median_top_probability": 0.9547658263487895,
   "missing": 2.997,
   "dev": {
     "prompts_on_200": {
       "rubric": {
-        "qwk": 0.45925841153582064,
-        "same": 0.39,
-        "by_topic": {
-          "\"A Cowboy Who Rode the Waves\"": 0.3809523809523809,
-          "Driverless cars": 0.4436581382689167,
-          "Exploring Venus": 0.553872053872054,
-          "Facial action coding system": 0.4581673306772909,
-          "The Face on Mars": 0.23404255319148934
+        "correlation": 0.5314047299082353,
+        "written": {
+          "qwk": 0.45925841153582064,
+          "same": 0.39,
+          "by_topic": {
+            "\"A Cowboy Who Rode the Waves\"": 0.3809523809523809,
+            "Driverless cars": 0.4436581382689167,
+            "Exploring Venus": 0.553872053872054,
+            "Facial action coding system": 0.4581673306772909,
+            "The Face on Mars": 0.23404255319148934
+          }
+        },
+        "second": {
+          "qwk": 0.40125914904398013,
+          "same": 0.405,
+          "by_topic": {
+            "\"A Cowboy Who Rode the Waves\"": 0.2916666666666667,
+            "Driverless cars": 0.3204184768153204,
+            "Exploring Venus": 0.6552222623780266,
+            "Facial action coding system": 0.3683023124647491,
+            "The Face on Mars": 0.14536340852130322
+          }
         },
         "missing_marks": 0,
         "median_seconds": 0.31
       },
       "examples": {
-        "qwk": 0.34003243908350245,
-        "same": 0.18,
-        "by_topic": {
-          "\"A Cowboy Who Rode the Waves\"": 0.15,
-          "Driverless cars": 0.3097259745272096,
-          "Exploring Venus": 0.3721564105252123,
-          "Facial action coding system": 0.3538301198540909,
-          "The Face on Mars": 0.24219590958019366
+        "correlation": 0.6525688890903946,
+        "written": {
+          "qwk": 0.34003243908350245,
+          "same": 0.18,
+          "by_topic": {
+            "\"A Cowboy Who Rode the Waves\"": 0.15,
+            "Driverless cars": 0.3097259745272096,
+            "Exploring Venus": 0.3721564105252123,
+            "Facial action coding system": 0.3538301198540909,
+            "The Face on Mars": 0.24219590958019366
+          }
+        },
+        "second": {
+          "qwk": 0.5637914001250208,
+          "same": 0.5,
+          "by_topic": {
+            "\"A Cowboy Who Rode the Waves\"": 0.2432432432432433,
+            "Driverless cars": 0.429768498792785,
+            "Exploring Venus": 0.6744942196531791,
+            "Facial action coding system": 0.6601529311809686,
+            "The Face on Mars": 0.4610244988864141
+          }
         },
         "missing_marks": 0,
         "median_seconds": 1.3245
       }
     },
     "essays": 1000,
+    "correlation": 0.6190451275333368,
     "written": {
-      "qwk": 0.3951750739352985,
-      "same": 0.387,
+      "qwk": 0.3363900957335227,
+      "same": 0.198,
       "by_topic": {
-        "\"A Cowboy Who Rode the Waves\"": 0.44087992667277703,
-        "Driverless cars": 0.39365671641791045,
-        "Exploring Venus": 0.40256486168376815,
-        "Facial action coding system": 0.39279647687952174,
-        "The Face on Mars": 0.22597837673214552
+        "\"A Cowboy Who Rode the Waves\"": 0.4461411473380107,
+        "Driverless cars": 0.33719111667187984,
+        "Exploring Venus": 0.31071696390727394,
+        "Facial action coding system": 0.3302482120319731,
+        "The Face on Mars": 0.20236453201970445
       }
     },
     "second": {
-      "qwk": 0.4176702452552898,
-      "same": 0.35,
+      "qwk": 0.6167665476105567,
+      "same": 0.503,
       "by_topic": {
-        "\"A Cowboy Who Rode the Waves\"": 0.32699720856041464,
-        "Driverless cars": 0.36750874082828583,
-        "Exploring Venus": 0.4776266520816679,
-        "Facial action coding system": 0.3980792982633025,
-        "The Face on Mars": 0.28125000000000006
+        "\"A Cowboy Who Rode the Waves\"": 0.322675585284281,
+        "Driverless cars": 0.5858101629913711,
+        "Exploring Venus": 0.6426573010298232,
+        "Facial action coding system": 0.6482234399858582,
+        "The Face on Mars": 0.4928433268858801
       }
     },
     "missing_marks": 0,
-    "median_seconds": 0.369,
+    "median_seconds": 0.3615,
     "longest_prompt_tokens": 5320
   }
 }

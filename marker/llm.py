@@ -3,6 +3,7 @@
 Every answer is saved as it arrives, so a run that stops goes on where it was.
 """
 import hashlib
+import http.client
 import json
 import math
 import random
@@ -87,16 +88,17 @@ def _call(path: str, payload: dict | None = None) -> dict:
     try:
         with urllib.request.urlopen(request, timeout=600) as response:
             return json.load(response)
-    except OSError as error:  # no server, a broken connection, a time-out or an error answer
+    except (OSError, http.client.HTTPException) as error:  # no server, a broken connection, a time-out, an error answer
         said = error.read().decode(errors="replace") if isinstance(error, urllib.error.HTTPError) else ""
         raise OllamaError(f"Ollama at {URL} failed: {error} {said}\nThe answers so far are saved: "
                           "run the same command again to go on.") from error
 
 
-def server_info() -> tuple[str, str]:
-    """The model's digest and Ollama's version."""
-    [digest] = [m["digest"] for m in _call("/api/tags")["models"] if m["name"] == MODEL]
-    return digest, _call("/api/version")["version"]
+def server_info() -> dict[str, str]:
+    """The model's digest and how far its weights are compressed, and Ollama's version."""
+    [model] = [m for m in _call("/api/tags")["models"] if m["name"] == MODEL]
+    return {"digest": model["digest"], "quantization_level": model["details"]["quantization_level"],
+            "ollama_version": _call("/api/version")["version"]}
 
 
 def unload() -> None:
@@ -187,15 +189,8 @@ def written(marks: list[LlmMark], missing: float) -> list[float]:
 
 
 def adjusted(marks: list[LlmMark], settings: dict) -> list[int]:
-    """The second version: the written marks relabelled, or the average mark under the probabilities with tuned cut-offs.
+    """The second version: the average mark under the probabilities, with tuned cut-offs.
 
     An essay without a mark keeps the dev mean (settings["missing"]), here too.
     """
-    second = settings["second"]
-    if second["kind"] == "relabel":
-        new = lambda m: second["map"][m.mark - 1]
-    elif second["kind"] == "average":
-        new = lambda m: shown_mark(m.probs, second["cuts"])
-    else:
-        raise ValueError(f"unknown second version: {second['kind']!r}")
-    return [settings["missing"] if m.mark is None else new(m) for m in marks]
+    return [settings["missing"] if m.mark is None else shown_mark(m.probs, settings["second"]["cuts"]) for m in marks]
