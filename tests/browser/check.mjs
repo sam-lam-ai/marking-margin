@@ -290,6 +290,14 @@ test("the address names the language, and the links carry it", { skip }, async (
   assert.equal(await page.evaluate("localStorage.length + sessionStorage.length + document.cookie.length"), 0);
 });
 
+test("another column can be chosen as the group", { skip }, async () => {
+  await fresh();
+  await paste("id\tteacher\tai\tclass\tschool set\n"
+    + lines(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}\tA\tMonday`));
+  await choose("column-group", "4");
+  assert.match(await text("#details"), /By group[\s\S]*Monday/);
+});
+
 test("changing the marks takes the old verdict away", { skip }, async () => {
   await fresh();
   await example();
