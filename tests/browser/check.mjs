@@ -35,12 +35,21 @@ async function fresh() {
   if (await lang() !== "en") await click("#toggle");
 }
 
-const paste = (marks) => page.evaluate(`(() => {
+// The marks go into the box and, as a visitor would type them, the two ends of the scale; `scale` null leaves them alone.
+const paste = (marks, scale = ["1", "6"]) => page.evaluate(`(() => {
   const box = document.getElementById("marks");
   box.value = ${JSON.stringify(marks)};
   box.dispatchEvent(new Event("input"));
+  (${JSON.stringify(scale)} ?? []).forEach((mark, i) => {
+    document.getElementById(["lowest", "highest"][i]).value = mark;
+  });
   document.getElementById("input-form").requestSubmit();
 })()`);
+
+const value = (id) => page.evaluate(`document.getElementById(${JSON.stringify(id)}).value`);
+const ends = () => Promise.all([value("lowest"), value("highest")]);
+const focused = () => page.evaluate("document.activeElement.id");
+const submit = () => page.evaluate("document.getElementById('input-form').requestSubmit()");
 
 const choose = (id, value) => page.evaluate(`(() => {
   const field = document.getElementById(${JSON.stringify(id)});
@@ -169,31 +178,87 @@ test("one column can't be both marks", { skip }, async () => {
   assert.equal(await count(".verdict.second"), 1);
 });
 
-test("the scale can be changed, and lines outside it are left out", { skip }, async () => {
+test("there is no verdict until the visitor has typed both ends of the scale", { skip }, async () => {
   await fresh();
+  await paste(twoTeachers, null); // the scale comes before any other question
+  assert.match(await text("#verdict"), /Which marks are possible\?[\s\S]*Type the lowest and the highest mark/);
+  assert.equal(await text("#details"), "");
+  assert.equal(await count("#confirm"), 0);
+  assert.equal(await focused(), "lowest");
+  assert.deepEqual(await ends(), ["", ""]);
+  assert.equal(await page.evaluate("document.getElementById('lowest').placeholder"), "");
+  await choose("lowest", "1");
+  await submit();
+  assert.match(await text("#verdict"), /Which marks are possible/);
+  assert.equal(await focused(), "highest");
+  await choose("highest", "1");
+  assert.match(await text("#verdict"), /The highest mark must be above the lowest\./);
+  assert.equal(await text("#details"), "");
+  await click("#toggle");
+  assert.match(await text("#verdict"), /請填寫分數範圍[\s\S]*最高分必須高於最低分。/);
+  await choose("highest", "");
+  assert.match(await text("#verdict"), /請填寫一篇作文可得的最低分和最高分。否則，總分一類的行可能被當成作文，令判斷出錯。/);
+  await choose("highest", "6");
+  assert.match(await text("#verdict"), /請先核對欄位/);
+});
+
+test("the scale is above the buttons, and lines outside it are left out", { skip }, async () => {
+  await fresh();
+  assert.equal(await page.evaluate("document.querySelector('#input-form #scale').nextElementSibling.className"), "buttons");
+  assert.match(await text("#scale"), /Which marks are possible\?[\s\S]*For example 1 and 6/);
   await example();
+  assert.deepEqual(await ends(), ["1", "6"]);
   await choose("highest", "100");
   assert.match(await text("#details"), /Within 4\.95 of each other/);
   await choose("highest", "5");
-  assert.match(await text("#scale-warning"), /outside this scale/);
   assert.match(await text("#unread"), /Outside the scale you typed/);
-  await choose("highest", "0");
-  assert.match(await text("#scale-warning"), /must be above/);
-  assert.match(await text("#details"), /Within 1 of each other/);
-  await paste(lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`));
-  assert.equal(await page.evaluate("document.getElementById('highest').value"), "");
+  // A sum without a label can't pass for an essay.
+  await paste(lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n136\t136");
+  assert.match(await text("#verdict"), /Essays used: 40\./);
+  assert.match(await text("#unread"), /136 \| 136\s+Outside the scale you typed/);
+});
+
+test("the example's scale is not left for the visitor's own marks; a typed one stays", { skip }, async () => {
+  const marks = "teacher\tai\n" + lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`);
+  await fresh();
+  await example();
+  await paste(marks, null);
+  assert.deepEqual(await ends(), ["", ""]);
+  assert.match(await text("#verdict"), /Which marks are possible/);
+  await paste(marks, ["0", "9"]);
+  await paste(marks + "\n3\t3", null);
+  assert.deepEqual(await ends(), ["0", "9"]);
+  await fresh();
+  await example();
+  await choose("highest", "7"); // now the visitor's own figure
+  await paste(marks, null);
+  assert.deepEqual(await ends(), ["", "7"]);
 });
 
 test("checking the same marks again keeps what the visitor has set", { skip }, async () => {
   await fresh();
   await example();
-  await choose("highest", "6");
+  await choose("highest", "7");
   await choose("column-group", "");
-  await page.evaluate("document.getElementById('input-form').requestSubmit()");
-  assert.equal(await page.evaluate("document.getElementById('column-group').value"), "");
-  assert.equal(await page.evaluate("document.getElementById('highest').value"), "6");
+  await submit();
+  assert.equal(await value("column-group"), "");
+  assert.equal(await value("highest"), "7");
   assert.match(await text("#verdict"), /invented marks/);
   assert.doesNotMatch(await text("#details"), /By group/);
+});
+
+test("no heading for groups when no group can be judged or named", { skip }, async () => {
+  await fresh();
+  await paste("teacher\tai\tclass\n" + lines(40, (i) => `4\t${1 + (i % 6)}\tA`));
+  assert.match(await text("#details"), /The figures/);
+  assert.doesNotMatch(await text("#details"), /By group/);
+});
+
+test("the verdict box names at most five flagged groups", { skip }, async () => {
+  await fresh();
+  await paste("teacher\tai\tclass\n"
+    + lines(280, (i) => `${1 + (i % 4)}\t${2 + (i % 4)}\tC${Math.floor(i / 40)}`));
+  assert.ok((await text("#verdict")).includes("C0, C1, C2, C3, C4 and 2 more"), await text("#verdict"));
 });
 
 // Two teachers who agree, then a weak AI: the guess reads the second teacher as the AI.
@@ -218,6 +283,10 @@ test("the button stands below the table that it asks about", { skip }, async () 
   assert.equal(await below("preview"), true);
   await paste("teacher\tai\n4\t4\n4\terror");
   assert.equal(await below("unread"), true);
+  // The question about unread lines stands with those lines, above the columns.
+  assert.equal(await page.evaluate("document.getElementById('confirm').parentElement.id"), "ask-lines");
+  assert.equal(await page.evaluate(`document.getElementById("confirm").getBoundingClientRect().bottom
+    <= document.getElementById("column-teacher").getBoundingClientRect().top`), true);
 });
 
 const withHeader = (n, line) => `id\tteacher\tai\n${lines(n, line)}`;
@@ -226,6 +295,9 @@ test("essays pasted twice are asked about", { skip }, async () => {
   await fresh();
   const essays = lines(20, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`);
   await paste(`id\tteacher\tai\n${essays}\n${essays}`);
+  assert.match(await text("#verdict"), /appear twice/);
+  assert.equal(await text("#details"), "");
+  await choose("column-id", "");
   assert.match(await text("#verdict"), /appear twice/);
   assert.equal(await text("#details"), "");
   await click("#confirm");
@@ -240,8 +312,12 @@ test("many unread lines hold the verdict until the visitor goes on without them"
   assert.equal(await text("#confirm"), "Go on without them");
   await click("#confirm");
   assert.match(await text("#verdict"), /Lines that could not be read: 60\./);
-  // A narrower scale leaves out more lines than were agreed to, so the question comes back.
-  await choose("highest", "3");
+  // What was agreed to holds for those lines only: another scale or column asks again.
+  await choose("highest", "7");
+  assert.match(await text("#verdict"), /couldn't be read\. If the AI gave no mark/);
+  await click("#confirm");
+  await choose("column-ai", "1");
+  await choose("column-ai", "2");
   assert.match(await text("#verdict"), /couldn't be read\. If the AI gave no mark/);
 });
 
@@ -287,6 +363,14 @@ test("the address names the language, and the links carry it", { skip }, async (
     await page.waitFor("document.readyState === 'complete' && !document.getElementById('old') && !window.stale", 10_000);
     assert.equal(await lang(), wanted, query);
   }
+  // A value that names no language leaves the browser's language to decide, Chinese too.
+  const agent = await page.evaluate("navigator.userAgent");
+  await page.cdp("Emulation.setUserAgentOverride", { userAgent: agent, acceptLanguage: "zh-HK" });
+  await page.evaluate("window.stale = true");
+  await page.cdp("Page.navigate", { url: server.url + "check.html?lang=fr" });
+  await page.waitFor("document.readyState === 'complete' && !document.getElementById('old') && !window.stale", 10_000);
+  assert.equal(await lang(), "zh-Hant");
+  await page.cdp("Emulation.setUserAgentOverride", { userAgent: agent, acceptLanguage: "en-GB" });
   assert.equal(await page.evaluate("localStorage.length + sessionStorage.length + document.cookie.length"), 0);
 });
 
@@ -299,20 +383,21 @@ test("another column can be chosen as the group", { skip }, async () => {
 });
 
 test("essays with 0 from both are pointed out with the verdict, and still counted", { skip }, async () => {
-  const marks = (n) => "teacher\tai\n" + lines(n, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n0\t0\n0\t0\n0\t3";
+  const marks = (n) => "teacher\tai\n" + lines(n, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n0\t0\n0\t0\n0\t3\n3\t0";
   const notice = "Essays with 0 from both the teacher and the AI: 2. If they are blank scripts, leave them out and check "
     + "again: they make any marker look better.";
   await fresh();
-  await paste(marks(40));
+  const scale = ["0", "6"];
+  await paste(marks(40), scale);
   assert.ok((await text("#verdict")).includes(notice), await text("#verdict"));
-  assert.match(await text("#verdict"), /Essays used: 43\./);
+  assert.match(await text("#verdict"), /Essays used: 44\./);
   await click("#toggle");
   assert.ok((await text("#verdict")).includes(
     "老師和 AI 都給 0 分的作文：2 篇。如果是空白卷，請刪去後再檢查，因為它們會令任何 AI 看來更準確。"));
   await fresh();
-  await paste(marks(10)); // too few to judge
+  await paste(marks(10), scale); // too few to judge
   assert.doesNotMatch(await text("#verdict"), /0 from both/);
-  await paste(marks(40).replaceAll("\n0\t0", ""));
+  await paste(marks(40).replaceAll("\n0\t0", ""), scale);
   assert.doesNotMatch(await text("#verdict"), /0 from both/);
 });
 
@@ -341,6 +426,9 @@ test("phone and desktop, light and dark, both languages: no sideways scrolling",
         if (language === "zh") await click("#toggle");
         await page.evaluate("scrollTo(0, 0)");
         await shot(`${name}-empty`, false);
+        await shot(`${name}-empty-whole`, true);
+        await paste("teacher\tai\n5\t4\n3\t3", null);
+        await shot(`${name}-noscale`, false);
         await example();
         await click("#rules summary");
         await page.evaluate("document.getElementById('verdict').scrollIntoView()");

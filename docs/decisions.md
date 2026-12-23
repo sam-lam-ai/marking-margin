@@ -549,21 +549,39 @@ Decision: when more than a tenth of the lines can't be read (summary lines not c
 the visitor goes on without them.
 Reason: an AI that fails on many essays must not pass on the rest without being asked about.
 
-Decision: a line labelled as a total, average or similar, with no essay number of its own, is named and not counted.
-Without a number column, a label on more than a tenth of the lines is an ordinary value. "Max", "Min" and "Sum" are also
-names, so they count only in the last five lines. From the tenth line on, a line whose marks are the sums of the lines
-above is a total too.
-Reason: one total line can turn "don't rely on it yet" into "can serve as a second opinion".
+Decision: there is no verdict until the visitor has typed the lowest and the highest possible mark. A line with a mark
+outside that range is named and not counted. The marks found are never used as the range, and only the example data
+fills it in.
+Reason: a line of totals can turn "don't rely on it yet" into "can serve as a second opinion", and a teacher knows which
+marks are possible. Guessing totals from labels and sums let some in and threw out real essays.
 
-Decision: a comma followed by exactly three digits is not read, and a mark outside a scale that the visitor typed is not
-counted. Both lines are named.
-Reason: "1,200" may be 1200 or 1.2, and a mark off the scale is no essay's mark.
+Decision: a line with a word that can only be a summary (such as "Total" or "Pass rate", 總分 or 及格率) is named and not
+counted. A word that can also be a level or a name (such as "Average", "Max" or 平均) does that only on a line without an
+essay number of its own, when at most a tenth of the lines hold it; "Max", "Min" and "Sum" only in the last five lines.
+No line is judged by adding up marks.
+Reason: a summary inside the range, such as an average or a pass count, has only its label to show what it is. A group or
+a pupil can carry the second kind of word.
+
+What is still not caught: a line of averages or standard deviations inside the range, without a label or with one that
+isn't listed (such as "Stdev"), counts as an essay. An average moves the figures a little. A standard deviation can move
+the verdict: it lies far below the marks and is alike in both columns, so it reads as agreement. In simulations of 200
+schools with 30 essays and a marker at the limit (agreement 0.70), an unlabelled line of averages and one of standard
+deviations raised the share of "can serve as a second opinion" from 9% to 28% with marks from 0 to 100, and from 6.5% to
+10.5% with marks from 1 to 6. A line in the middle of a quoted cell that runs over three lines or more, in comma or
+semicolon text, is not caught either.
+
+Decision: a comma followed by exactly three digits is not read. In comma or semicolon text, neither is a line with an odd
+number of double quotes. Both lines are named.
+Reason: "1,200" may be 1200 or 1.2, and half of a quoted cell must not be read as marks.
 
 Decision: a line with more cells than the table has columns is not read, and one column can't hold both marks.
 Reason: both show that the columns don't line up.
 
-Decision: the same text checked again keeps the chosen columns, the scale and what was confirmed.
-Reason: pressing the main button must not bring back a table that the visitor has corrected.
+Decision: the same text checked again keeps the chosen columns and what was confirmed. Going on without unread lines
+holds only until a column or the range is changed, and taking the essay number away doesn't answer the question about
+repeated essays.
+Reason: pressing the main button must not bring back a table that the visitor has corrected, and an answer is about the
+lines that it was given for.
 
 Decision: at most 50 unread lines are listed, with the number of the others; the verdict box names at most five flagged
 groups.
@@ -575,7 +593,3 @@ Reason: the choice has to survive a change of page, and nothing is stored on the
 Decision: when lines have 0 from both the teacher and the AI, the verdict box says how many and asks for blank scripts to
 be left out. None is left out by the page. The box doesn't say it under "too few essays to judge".
 Reason: blank scripts make any marker look better, but 0 is an ordinary mark on many scales.
-
-Decision: a line is also a total, label or no label, when both its marks are the sums of at least ten essays since the
-last summary line.
-Reason: a sheet with a subtotal under each class and a grand total at the end would otherwise keep the later subtotals.

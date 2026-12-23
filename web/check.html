@@ -22,6 +22,14 @@
       <p class="note" id="hint" data-text="check.hint"></p>
       <p class="note" id="no-names" data-text="check.no_names"></p>
       <textarea id="marks" rows="8" spellcheck="false" autocomplete="off" aria-describedby="hint no-names"></textarea>
+      <fieldset id="scale" aria-describedby="scale-hint">
+        <legend data-text="scale.title"></legend>
+        <p class="note" id="scale-hint" data-text="scale.hint"></p>
+        <div class="fields">
+          <label><span data-text="scale.lowest"></span><input type="number" step="any" id="lowest" autocomplete="off"></label>
+          <label><span data-text="scale.highest"></span><input type="number" step="any" id="highest" autocomplete="off"></label>
+        </div>
+      </fieldset>
       <div class="buttons">
         <button type="submit" data-text="check.run"></button>
         <button type="button" class="toggle" id="example" data-text="check.example"></button>
@@ -46,15 +54,6 @@
       </fieldset>
       <div id="preview"></div>
       <div id="ask-table"></div>
-      <fieldset id="scale">
-        <legend data-text="scale.title"></legend>
-        <p class="note" data-text="scale.hint"></p>
-        <div class="fields">
-          <label><span data-text="scale.lowest"></span><input type="number" step="any" id="lowest"></label>
-          <label><span data-text="scale.highest"></span><input type="number" step="any" id="highest"></label>
-        </div>
-        <p class="warn" id="scale-warning" role="status"></p>
-      </fieldset>
     </section>
 
     <div id="details"></div>

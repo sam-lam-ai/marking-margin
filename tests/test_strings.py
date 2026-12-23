@@ -67,7 +67,7 @@ def test_every_reason_verdict_and_question_has_its_words():
     reasons |= {reason for found in re.findall(r"reasons: \[([^\]]*)\]", stats) for reason in re.findall(r"\w+", found)}
     assert len(reasons) == 11
     problems = ["extra_cells", "no_teacher", "no_ai", "teacher_not_number", "ai_not_number", "summary", "thousands",
-                "outside_scale"]
+                "outside_scale", "quotes"]
     doubts = ["names", "repeats", "twice", "unread"]
     keys = [*(f"reason.{key}" for key in reasons), *(f"problem.{key}" for key in problems),
             *(f"result.doubt_{key}" for key in doubts),

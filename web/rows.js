@@ -6,14 +6,21 @@ const ROLES = ["id", "teacher", "ai", "group"];
 const NAMES = {
   teacher: [/\bteachers?\b/i, /老師|教師/],
   ai: [/\b(ai|machine)\b/i, /機器/],
-  id: [/\b(id|essay|no)\b/i, /編號/],
+  id: [/\b(id|essay|no|(student|candidate|script) number)\b/i, /編號|學號/],
   group: [/\b(group|class)\b/i, /組別|班別|班級/],
 };
-// A cell that is nothing but one of these names a line of totals or averages, not an essay.
-const ENGLISH_LABEL = new RegExp("^(?:(?:class|overall|grand)\\s+)*(?:sub-?)?(?:totals?|sum|average|avg\\.?|mean|median|sd|"
-  + "std\\.? ?dev\\.?|standard deviation|max(?:imum)?|min(?:imum)?|highest|lowest|full marks?|out of)"
-  + "(?:\\s+(?:mark|score)s?)?$");
-const CHINESE_LABEL = /^(?:全班|全級|本班|班|整體)?(?:總分|總計|合計|小計|平均分?|標準差|最高分?|最低分?|滿分)$/;
+// A cell that is nothing but one of these words names a line of totals or averages. These can't mean anything else.
+const ONLY_SUMMARY = [
+  new RegExp("^(?:(?:class|overall|grand) )*(?:(?:sub[- ]?)?totals?|median|s ?d|std ?dev|standard deviation|full marks?|"
+    + "out of|pass rate|passes|(?:number|no) of students|count)(?: (?:mark|score)s?)?$"),
+  /^(?:全班|全級|本班|班|整體)?(?:總分|總計|合計|小計|中位數|標準差|滿分|及格率|及格人數|人數|學生人數)$/,
+];
+// These can also be a level, a remark or a name, so they name a summary only on a few lines without an essay number.
+const MAYBE_SUMMARY = [
+  /^(?:(?:class|overall|grand) )*(?:average|avg|mean|highest|lowest|max(?:imum)?|min(?:imum)?|sum)(?: (?:mark|score)s?)?$/,
+  /^(?:全班|全級|本班|班|整體)?(?:平均分?|最高分?|最低分?)$/,
+];
+const LABEL_SHARE = 0.1;
 // These are also people's and groups' names, so they count only at the foot of a table.
 const ALSO_NAMES = ["max", "min", "sum"];
 const FOOT = 5;
@@ -108,37 +115,47 @@ function findColumns(header, width) {
   return { columns, sure };
 }
 
-/** The summary label a cell consists of, in a plain form, or null. "Total 5A:" and "Average (30)" are labels too. */
+/**
+ * The summary label a cell consists of, as {word, only}, or null; `only` if it can't mean anything else. "Total 5A:",
+ * "Class A average" and "甲班總分" are labels too, and so is "Total 總分": English and Chinese, each a label.
+ */
 function labelIn(cell) {
-  const bare = cell
+  const word = cell.toLowerCase()
     .replace(/[(（][^)）]*[)）]/g, " ")
-    .replace(/[A-Za-z0-9.\-]*\d[A-Za-z0-9.\-]*/g, " ") // words that hold a digit, such as a class
-    .replace(/[:：]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-  return ENGLISH_LABEL.test(bare) || CHINESE_LABEL.test(bare) ? bare : null;
+    .replace(/[a-z0-9.\-]*\d[a-z0-9.\-]*/g, " ") // words that hold a digit, such as a class
+    .replace(/\./g, "")
+    .replace(/[:：/\s]+/g, " ")
+    .replace(/\bclass [a-z]\b|\b[a-z] class\b/, "class") // one class by its letter
+    .replace(/(^| )[a-z甲乙丙丁戊] ?班/, "$1班")
+    .trim();
+  const chinese = (word.match(/[一-鿿]+/g) ?? []).join("");
+  const english = word.replace(/[一-鿿]+/g, " ").replace(/ +/g, " ").trim();
+  const parts = [english, chinese].filter(Boolean);
+  const isOne = (patterns) => (part) => patterns.some((pattern) => pattern.test(part));
+  if (!parts.length || !parts.every(isOne([...ONLY_SUMMARY, ...MAYBE_SUMMARY]))) return null;
+  return { word, only: parts.some(isOne(ONLY_SUMMARY)) };
 }
 
 /** For each label, the number of lines that hold it. */
 function countLabels(table) {
   const counts = new Map();
   for (const { cells } of table) {
-    for (const label of new Set(cells.map(labelIn))) counts.set(label, (counts.get(label) ?? 0) + 1);
+    for (const word of new Set(cells.map((cell) => labelIn(cell)?.word))) counts.set(word, (counts.get(word) ?? 0) + 1);
   }
   return counts;
 }
 
 /**
- * Whether a line is labelled as a summary. With a number column, a line that has its own essay number is an essay.
- * Without one, a label on many lines is an ordinary value, such as a group called "Average".
+ * Whether a line is labelled as a summary. A word such as "Average" may be an ordinary value, such as a group's name:
+ * it isn't one on a line with its own essay number, or when many lines hold it.
  */
 function isSummary({ cells }, position, table, idColumn, counts) {
+  const labels = cells.map(labelIn).filter(Boolean);
+  if (labels.some((label) => label.only)) return true;
   const id = idColumn === null ? "" : cells[idColumn] ?? "";
-  if (id !== "" && labelIn(id) === null) return false;
-  return cells.map(labelIn).some((label) => label !== null
-    && (!ALSO_NAMES.includes(label) || position >= table.length - FOOT)
-    && (idColumn !== null || counts.get(label) <= table.length * UNREAD_SHARE));
+  if (id !== "" && !labelIn(id)) return false;
+  return labels.some(({ word }) => counts.get(word) <= table.length * LABEL_SHARE
+    && (!ALSO_NAMES.includes(word) || position >= table.length - FOOT));
 }
 
 /** Why a line that should be an essay can't be read ({reason}, and the cell where the words need it), or null. */
@@ -151,48 +168,6 @@ function fault(cells, width, columns, separator) {
     if (number(cell, separator) === null) return { reason: `${role}_not_number` };
   }
   return null;
-}
-
-const inLineOrder = (problems) => problems.sort((a, b) => a.line - b.line);
-
-/** The marks of some essays added up. */
-const nothingAdded = () => ({ count: 0, teacher: 0, ai: 0 });
-
-/** Whether both of a line's marks are the sums of at least `fewest` essays. A line of 0 and 0 is never a total. */
-function isTotalOf(row, sums, fewest) {
-  return sums.count >= fewest && Boolean(row.teacher || row.ai)
-    && ["teacher", "ai"].every((key) => Math.abs(sums[key] - row[key]) < 1e-6);
-}
-
-function add(sums, row) {
-  sums.count += 1;
-  sums.teacher += row.teacher;
-  sums.ai += row.ai;
-}
-
-/**
- * Totals without a label. A line is one when both its marks are the sums of all the essays above it (from the tenth line
- * on), or of at least ten essays since the last summary line, such as one class of a sheet with a subtotal under each.
- */
-function withoutTotals(rows, problems, texts) {
-  const essays = [];
-  const found = [...problems];
-  const labelled = problems.filter((problem) => problem.reason === "summary").map((problem) => problem.line);
-  const all = nothingAdded();
-  let section = nothingAdded();
-  let passed = 0; // labelled summary lines above the line in hand
-  for (const row of rows) {
-    for (; passed < labelled.length && labelled[passed] < row.line; passed++) section = nothingAdded();
-    if (isTotalOf(row, all, 9) || isTotalOf(row, section, 10)) {
-      found.push({ line: row.line, text: texts.get(row.line), reason: "summary" });
-      section = nothingAdded();
-    } else {
-      essays.push(row);
-      add(all, row);
-      add(section, row);
-    }
-  }
-  return { rows: essays, problems: inLineOrder(found) };
 }
 
 /** Whether an essay number turns up twice; with `alsoGroup`, only twice in the same group counts. */
@@ -211,16 +186,13 @@ export function tooManyUnread({ rows, problems }) {
   return unread > all * UNREAD_SHARE ? { unread, all } : null;
 }
 
-/**
- * Leave out the lines with a mark outside the scale that the visitor typed: they are no essay's marks. An end that was
- * not typed is null and leaves nothing out.
- */
+/** Leave out the lines with a mark outside the scale that the visitor typed: they are no essay's marks. */
 export function leaveOutsideScale(found, { lowest, highest }) {
-  const inside = (mark) => (lowest === null || mark >= lowest) && (highest === null || mark <= highest);
+  const inside = (mark) => mark >= lowest && mark <= highest;
   const rows = found.rows.filter((row) => inside(row.teacher) && inside(row.ai));
   const outside = found.rows.filter((row) => !rows.includes(row))
     .map(({ line }) => ({ line, text: found.texts.get(line), reason: "outside_scale" }));
-  return { ...found, rows, problems: inLineOrder([...found.problems, ...outside]) };
+  return { ...found, rows, problems: [...found.problems, ...outside].sort((a, b) => a.line - b.line) };
 }
 
 /**
@@ -239,16 +211,18 @@ export function parseRows(text, columns = null) {
   const chosen = columns ?? found.columns;
 
   const counts = countLabels(table);
-  const read = [];
-  const unread = [];
+  const rows = [];
+  const problems = [];
   table.forEach((entry, position) => {
     const { line, raw, cells } = entry;
-    const why = isSummary(entry, position, table, chosen.id, counts)
-      ? { reason: "summary" }
-      : fault(cells, width, chosen, separator);
-    if (why) unread.push({ line, text: raw, ...why });
+    // Half of a quoted cell that runs over two lines must not be read as marks.
+    const cut = separator !== "\t" && raw.split('"').length % 2 === 0;
+    const why = cut ? { reason: "quotes" }
+      : isSummary(entry, position, table, chosen.id, counts) ? { reason: "summary" }
+        : fault(cells, width, chosen, separator);
+    if (why) problems.push({ line, text: raw, ...why });
     else {
-      read.push({
+      rows.push({
         line,
         id: cells[chosen.id] ?? "",
         teacher: number(cells[chosen.teacher], separator),
@@ -257,8 +231,6 @@ export function parseRows(text, columns = null) {
       });
     }
   });
-  const texts = new Map(table.map(({ line, raw }) => [line, raw]));
-  const { rows, problems } = withoutTotals(read, unread, texts);
 
   // Essay numbers that repeat usually aren't essay numbers: marks with decimal commas look like this, for one.
   let guess = null;
@@ -276,6 +248,6 @@ export function parseRows(text, columns = null) {
     problems,
     columns: { ...Object.fromEntries(ROLES.map((role) => [role, chosen[role]])), names, doubt },
     twice,
-    texts,
+    texts: new Map(table.map(({ line, raw }) => [line, raw])),
   };
 }

@@ -84,6 +84,8 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; tab
 #ask-lines button, #ask-table button { margin: .25rem 0 .75rem; }
 .warn { color: var(--warn); font-weight: 600; }
 .error { color: var(--error); font-weight: 600; }
+form fieldset { margin: 0; }
+#scale-hint { margin-bottom: .5rem; }
 fieldset { margin: 1rem 0; border: 1px solid var(--line); border-radius: .5rem; min-width: 0; }
 legend { font-weight: 600; padding: 0 .35rem; }
 .fields { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end; }
