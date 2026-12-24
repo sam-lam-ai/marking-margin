@@ -358,5 +358,5 @@ results.then((found) => {
     document.title = `${t("check.title")} · ${t("site.name")}`;
     drawSimulation();
     draw();
-  });
+  }).then(() => { byId("run").disabled = false; });  // pressed earlier, it would leave the page dead
 });

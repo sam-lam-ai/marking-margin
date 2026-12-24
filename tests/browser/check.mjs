@@ -94,6 +94,21 @@ test("the browser's language picks the first view", { skip }, async () => {
   }
 });
 
+test("the check button waits for the script, so an early press can't leave a dead page", { skip }, async () => {
+  const button = "document.querySelector('#input-form button[type=submit]')";
+  await page.cdp("Emulation.setScriptExecutionDisabled", { value: true });
+  try {
+    await page.evaluate("window.stale = true");
+    await page.cdp("Page.navigate", { url: server.url + "check.html" });
+    await page.waitFor("document.readyState === 'complete' && !window.stale", 10_000);
+    assert.equal(await page.evaluate(`${button}.disabled`), true);
+  } finally {
+    await page.cdp("Emulation.setScriptExecutionDisabled", { value: false });
+  }
+  await fresh();
+  await page.waitFor(`!${button}.disabled`, 10_000);
+});
+
 test("the example gives a verdict, one flagged class and the figures", { skip }, async () => {
   await fresh();
   await example();
