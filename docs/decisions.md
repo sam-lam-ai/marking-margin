@@ -631,3 +631,32 @@ Reason: students pad. After the final run, and without any change to the model o
 on one topic were joined and marked as the page marks them (`python -m eval.joined_essays`,
 `eval/results/joined_essays.json`). 24 joined texts were cut and left out. Of the other 126, 93 got a higher mark than
 the better essay alone, 32 the same and 1 a lower one. 50 of the 93 would have shown "Second opinion only".
+
+## After the run
+
+The final run of 23 December 2026 met 8 of the 9 targets. The figures are in `eval/results/`, and `python -m eval.report`
+prints them as tables. No frozen file has been changed since.
+
+Missed: target 5. Three of the 13 groups with 200 essays or more were marked too high by more than 0.10: students who
+aren't economically disadvantaged (+0.11), students of two or more races, or other (+0.11), and students without a
+disability (+0.102). Over all essays, marks were 0.08 too high on average, which is most of each gap. But two groups were
+marked lower than by people: English learners (-0.04) and students with a disability (-0.06). On dev the target had been
+missed the other way, for English learners (-0.12).
+
+Met, but with less behind it than the total shows: target 3. The model reached 0.77 with the five new topics counted
+together, but from 0.48 to 0.81 on a single one. Word count alone reached 0.73 on all these essays together. Every topic
+was marked too low when new, most of all the two from the younger grades (-0.36 in grade 8, -0.63 in grade 6). So all 13
+groups were too low there, by more than 0.10 (from -0.15 to -0.25).
+
+Without a target:
+
+- On the Chinese students' exam essays the model did no better than counting words, whatever the number of essays marked
+  first (both topics averaged).
+- Length raises the mark: 93 of 126 joined pairs got a higher mark than the better essay alone (see "Length and the
+  mark").
+
+What would come next:
+
+- More topics from the younger grades. The two topics furthest off when new are the only ones of their grade.
+- An average mark that is settled before the groups are checked. The cut-offs are tuned for agreement alone, and a shift
+  of the average mark moves every group.
