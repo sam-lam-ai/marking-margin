@@ -632,6 +632,16 @@ on one topic were joined and marked as the page marks them (`python -m eval.join
 `eval/results/joined_essays.json`). 24 joined texts were cut and left out. Of the other 126, 93 got a higher mark than
 the better essay alone, 32 the same and 1 a lower one. 50 of the 93 would have shown "Second opinion only".
 
+## Texts under 150 words
+
+Decision: page 1 hands every text of fewer than 150 words to the teacher and says why. The mark is still shown.
+Reason: no ASAP 2.0 essay is shorter, in training or in the test (`by_length` in `eval/results/overall.json`), so the
+model never learned what such a text is worth. This was found after the final run. Of the 40 texts under 150 words in
+`tests/fixtures/ordinary_texts.json`, all ordinary English, 35 got a 1 and 5 a 2, and 25 of the 40 would have shown
+"Second opinion only". The model, its settings and the figures of the test are unchanged. The four unsuitable texts that
+the rules let through are under 150 words too. So are three in four of the essays from Beijing, which may be part of the
+reason why the model did no better than counting words there.
+
 ## After the run
 
 The final run of 23 December 2026 met 8 of the 9 targets. The figures are in `eval/results/`, and `python -m eval.report`

@@ -136,6 +136,15 @@ test("language switch keeps the result, the text and the focus", { skip }, async
   await click("#toggle");
 });
 
+test("a text shorter than any that taught the mark goes to the teacher, with the reason", { skip }, async () => {
+  const sure = read("tests/fixtures/ordinary_texts.json")[16];  // 118 words; the model alone is sure of a 1
+  await mark(sure);
+  const result = await text("#result");
+  assert.ok(result.includes("Ask the teacher") && !result.includes("Second opinion only"), result);
+  assert.ok(result.includes(strings.en["mark.short"].replace("{n}", "150")), result);
+  assert.ok(!result.includes(strings.en["mark.unsure"]), result);
+});
+
 test("long essay: the cut note and Ask the teacher", { skip }, async () => {
   await mark(long);
   assert.equal(python.long.cut, true);

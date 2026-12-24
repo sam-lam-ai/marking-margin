@@ -86,8 +86,8 @@ each comparison can't show.
    decides the mark shown.
 4. **Give a range.** The range starts at the mark and takes in neighbours until their probabilities add up to a set level
    (conformal prediction).
-5. **Decide who marks.** The page says "Ask the teacher" if the mark isn't probable enough, the essay is too long or the
-   word order is odd. On new topics that is 27% of the test essays.
+5. **Decide who marks.** The page says "Ask the teacher" if the mark isn't probable enough, the essay is too long or too
+   short, or the word order is odd. On new topics that is 27% of the test essays.
 
 Six language skills get a band each. [How it works, in plain words](docs/how-it-works.md) explains every part and what
 went wrong, including one slip before the test.
@@ -97,8 +97,8 @@ went wrong, including one slip before the test.
 - **Say why.** It gives no reasons and doesn't check facts.
 - **Follow your mark scheme.** It learned from US students' essays in grades 6 to 10 (about ages 11 to 16), marked under a
   US guide.
-- **Mark stories.** All those essays argue a point from texts that the student was given. Stories and most other kinds
-  were not tested.
+- **Mark short texts or stories.** All those essays argue a point from given texts, in 150 words or more. The page hands
+  shorter texts to the teacher. Stories and most other kinds were not tested.
 - **Ignore length.** When two practice essays on the same topic were pasted together, 93 of 126 pairs got a higher mark
   than the better essay alone.
 - **Spot every text that isn't an essay.** Of 60 unsuitable texts, 4 got a mark without a warning, although these texts

@@ -36,7 +36,7 @@ export function markRange(p, shown, level) {
   return [low, high];
 }
 
-/** `cut` sends the essay to the teacher whatever the model says: only its start was read, or its words are out of order. */
+/** `cut` sends the essay to the teacher whatever the model says: only its start was read, its words are out of order, or it is short. */
 export function decide(p, settings, cut = false) {
   const mark = shownMark(p, settings.cuts);
   const [low, high] = markRange(p, mark, settings.level);

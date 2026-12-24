@@ -17,7 +17,8 @@ beside a teacher, never the only marker. The [README](README.md) describes the p
 and the advice; and research on marking.
 
 **Not meant for:** a grade, an exam or any decision about a student; marking without a teacher; use by students alone;
-other languages; stories and other writing that doesn't argue a point from given texts; text under 50 words. A school
+other languages; stories and other writing that doesn't argue a point from given texts; text under 150 words. No essay
+behind the overall mark is shorter: the site hands such texts to the teacher, and refuses those under 50 words. A school
 should test it on its own students' marked essays first.
 
 ## How to use it
@@ -32,7 +33,7 @@ from pathlib import Path
 
 from marker.decode import Settings, decide
 from marker.infer import OnnxMarker
-from marker.textrules import odd_order, refusal
+from marker.textrules import count_words, odd_order, refusal
 
 live = json.loads(Path("web/settings.json").read_text(encoding="utf-8"))
 settings = Settings(*(live[key] for key in ("cuts", "level", "handover_line", "stretch", "bands")))
@@ -43,7 +44,8 @@ if reason := refusal(text, live["rules"]):
     print("no mark:", reason)
 else:
     raw = marker.raw(text)
-    print(decide(raw.probs, settings, cut=raw.cut or odd_order(text, live["rules"])))
+    ask = raw.cut or odd_order(text, live["rules"]) or count_words(text) < 150
+    print(decide(raw.probs, settings, cut=ask))
     # for example Decision(mark=4, low=3, high=4, confidence=0.645..., hand_over=False)
 ```
 
@@ -174,8 +176,8 @@ disadvantaged (+0.11), and phraseology for female students (+0.13).
 - Length raises the mark. When two practice essays on the same topic were pasted together, 93 of 126 pairs got a higher
   mark than the better essay alone, 50 of them without a warning.
 - It gives no reasons and doesn't check facts. The six language scores are rough, so the site shows them as four bands.
-- Of 60 unsuitable texts, the rules refused 51, handed 5 to the teacher and gave a mark without a warning to 4. These
-  texts helped to set the rules, so this is not an independent test.
+- Of 60 unsuitable texts, the rules refused 51, handed 5 to the teacher and gave a mark without a warning to 4, all 4
+  under 150 words. These texts helped to set the rules, so this is not an independent test.
 - The rules would refuse a few real essays: 1 of the 7,411 test essays, 5 of 2,571 by English learners and 196 of 13,270
   from Beijing. The results count them like any other essay.
 - It was not made to detect copied or machine-written text.

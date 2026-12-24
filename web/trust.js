@@ -408,7 +408,7 @@ const sections = {
     return [
       para(t("bad.intro", { n: bad.texts, refused: bad.refused, handed: bad.handed_over, plain: bad.plain_mark })),
       para(t("bad.plain", { list: list(kinds) })),
-      para(t("bad.note"), "note"),
+      para(t("bad.note", { plain: bad.plain_mark }), "note"),
       para(t("bad.gets")),
       el("ul", {}, bad.known_to_get_through.map((_, i) => el("li", {}, t(`bad.gets_${i}`)))),
       para(t("bad.real", {

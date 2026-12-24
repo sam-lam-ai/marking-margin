@@ -2,10 +2,12 @@
 import { el, fill, startPage } from "./app.js";
 import { band, decide, languageScores } from "./decode.js";
 import { createMarker } from "./model.js";
-import { oddOrder, refusal } from "./refuse.js";
+import { countWords, oddOrder, refusal } from "./refuse.js";
 
 const SKILLS = ["cohesion", "syntax", "vocabulary", "phraseology", "grammar", "conventions"];  // as marker/config.py
 const MARKS = [1, 2, 3, 4, 5, 6];
+// No essay that taught or tested the overall mark is shorter. A shorter text gets a 1 or a 2, however good it is.
+const SHORTEST = 150;
 const REASONS = { short: "copy.too_short", not_english: "copy.not_english", repeated: "copy.repeated" };
 const LIMITS = ["limit.american", "limit.topics", "limit.chinese", "limit.length", "limit.bands", "limit.why",
   "copy.every_result"];
@@ -41,10 +43,10 @@ function startMarker() {
 }
 
 /** Everything the page says about one essay, from the worker's numbers. Throws if they aren't numbers. */
-function judge(found, odd) {
-  const decision = decide(found.probs, settings, found.cut || odd);
+function judge(found, odd, short) {
+  const decision = decide(found.probs, settings, found.cut || odd || short);
   const scores = languageScores(found.language, settings.stretch);
-  return { ...decision, cut: found.cut, wordsRead: found.wordsRead, odd, scores };
+  return { ...decision, cut: found.cut, wordsRead: found.wordsRead, odd, short, scores };
 }
 
 async function run(mine) {
@@ -56,7 +58,7 @@ async function run(mine) {
     // The text goes exactly as it stands: trimming it would change its tokens, and with them the mark.
     const found = await marker.mark(mine.text);
     if (job !== mine || !found) return;
-    mine.outcome = judge(found, oddOrder(mine.text, settings.rules));
+    mine.outcome = judge(found, oddOrder(mine.text, settings.rules), countWords(mine.text) < SHORTEST);
     mine.stage = "done";
   } catch (error) {
     if (job !== mine) return;
@@ -125,11 +127,12 @@ function strip({ mark, low, high }) {
 
 /** The label, the mark and its range: what to see first. */
 function summary(outcome, text) {
-  const { mark, low, high, handOver, cut, wordsRead, odd } = outcome;
+  const { mark, low, high, handOver, cut, wordsRead, odd, short } = outcome;
   const why = [
     ...(cut ? [t("copy.cut", { n: wordsRead })] : []),
     ...(odd ? [t("mark.odd")] : []),
-    ...(handOver && !cut && !odd ? [t("mark.unsure")] : []),
+    ...(short ? [t("mark.short", { n: SHORTEST })] : []),
+    ...(handOver && !cut && !odd && !short ? [t("mark.unsure")] : []),
   ];
   const example = examples.find((one) => one.text === text);
   return el("div", { class: `summary ${handOver ? "ask" : "second"}` }, [

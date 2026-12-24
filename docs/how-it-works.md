@@ -49,11 +49,12 @@ ranges are also wide: on average they cover two of the six marks.
 
 ## When it asks for the teacher
 
-The page says "Ask the teacher" in three cases:
+The page says "Ask the teacher" in four cases:
 
 - the model gives less than about half of its belief to the mark it shows (48.5%, the hand-over line);
 - the essay is too long, so only the first part was read;
-- the order of the words looks odd.
+- the order of the words looks odd;
+- the text has fewer than 150 words, fewer than any essay that taught it marks.
 
 On new topics that is about one essay in four.
 
@@ -66,9 +67,8 @@ mark, nearly always one mark away.
 A model can be very sure that nonsense deserves a 1. So plain rules look at the text first. A text gets no mark if it has
 fewer than 50 English words, doesn't look like English or largely repeats itself.
 
-To try this, 60 unsuitable texts were written, such as nonsense and computer code. The page refused 51, handed 5 to the
-teacher and gave a mark without a warning to 4. The same texts had helped to set the rules, so this is not an independent
-test.
+To try this, 60 unsuitable texts were written, such as nonsense and computer code. The rules refused 51, handed 5 to the
+teacher and let 4 through. The same texts had helped to set the rules, so this is not an independent test.
 
 The rules also refuse a few real essays: 1 of the 7,411 test essays, 5 of 2,571 by English learners and 196 of 13,270 by
 students in Beijing.

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from eval import report
+from marker.textrules import count_words
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "eval" / "results"
@@ -97,6 +98,7 @@ FIXED = [
 FIXED_IN = {
     "tr.qwk": [r"95%"], "cn.chart_note": [r"\b5%", r"95%"], "cn.ranges": [r"90%", r"九成"], "tg.measure_6b": [r"30%"],
     "cn.rank": [r"exam topic [12]\b", r"考試題目 [12]"],
+    "lim.us": [r"150 words", r"150 字"], "bad.note": [r"150 words", r"150 字"],
 }
 # A share in Chinese numerals, such as 九成五, would get past a search for digits.
 TYPED = re.compile(r"\d|[一二三四五六七八九]成")
@@ -147,6 +149,17 @@ def test_the_texts_say_no_more_than_the_figures_do():
     assert min(point["qwk"] for point in curve) < curve[0]["qwk"]       # sure.qwk
     assert curve[-1]["same"] > curve[0]["same"]                         # sure.intro, sure.teacher
     assert read("comparison")["differences"]["new_topics_minus_word_count_new_topics"]["value"] > 0   # cmp.words_note
+
+
+def test_no_essay_behind_the_mark_is_shorter_than_the_page_says():
+    """150 words: lim.us, bad.note, mark.intro, and SHORTEST in web/mark.js."""
+    assert read("overall")["by_length"][0]["shortest"] == 150
+    assert "const SHORTEST = 150;" in (ROOT / "web" / "mark.js").read_text(encoding="utf-8")
+
+
+def test_no_example_essay_is_short_enough_for_that_warning():
+    examples = json.loads((ROOT / "web" / "examples.json").read_text(encoding="utf-8"))
+    assert len(examples) == 8 and min(count_words(example["text"]) for example in examples) >= 150
 
 
 def test_the_school_and_group_sentences_hold():
