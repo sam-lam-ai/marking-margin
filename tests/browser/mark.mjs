@@ -19,6 +19,7 @@ test("before the first click: what the page does, that the essay stays, and what
   assert.match(await text("#download-note"), /about 86 MB[\s\S]*69 MB/);
   assert.match(await text("#download-note"), /about 1\.0 s/);
   assert.equal(await count("#examples button"), 8);
+  assert.equal(await page.evaluate("document.getElementById('mark').getAttribute('autocomplete')"), "off");
   // Letters, so that a button can't be taken for one of the marks 1 to 6.
   assert.deepEqual(await texts("#examples button"), [..."ABCDEFGH"]);
   const spoken = () => page.evaluate("document.querySelector('#examples button').getAttribute('aria-label')");
@@ -221,12 +222,46 @@ test("a screen reader hears the label, the mark and the range, not the whole res
   assert.equal(await page.evaluate("document.getElementById('said').getAttribute('aria-live')"), "polite");
   const [label, shownMark, range] = await Promise.all(
     ["#result .label", "#result .mark", "#result .range"].map(text));
-  assert.equal(await said(), `${label}. ${shownMark}. ${range}`);
+  await page.waitFor("document.getElementById('said').textContent !== ''", 5_000);
+  assert.equal(await said(), `${label}. ${shownMark}. ${range}.`);
   // A message that isn't a mark is short, and said whole.
   await mark(twenty, "refused");
-  assert.ok((await said()).includes("At least 50 English words are needed."), await said());
+  await page.waitFor("document.getElementById('said').textContent !== ''", 5_000);
+  assert.equal(await said(), "Not suitable for marking. At least 50 English words are needed.");
   await type("");
   assert.equal(await said(), "");
+});
+
+/** Keep every message that appears in the spoken line. */
+const listen = () => page.evaluate(`(() => {
+  window.spoken = [];
+  const said = document.getElementById("said");
+  new MutationObserver(() => said.textContent && window.spoken.push(said.textContent))
+    .observe(said, { childList: true });
+})()`);
+const spokenSoFar = () => page.evaluate("window.spoken");
+
+test("a message that comes a second time is said again", { skip }, async () => {
+  await fresh();
+  await listen();
+  await type("Too short.");
+  for (let press = 0; press < 2; press++) {
+    await submit();
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  const message = "Not suitable for marking. At least 50 English words are needed.";
+  assert.deepEqual(await spokenSoFar(), [message, message]);
+});
+
+test("how far the marking is goes to the same spoken line", { skip }, async () => {
+  await fresh();
+  assert.equal(await count("[role=status]"), 0); // a box that appears together with its text is often not heard
+  await listen();
+  await mark(long);
+  await new Promise((done) => setTimeout(done, 500));
+  const spoken = await spokenSoFar();
+  const stages = ["mark.starting", "mark.marking"].map((key) => strings.en[key]);
+  assert.ok(spoken.length > 1 && stages.some((stage) => spoken[0].startsWith(stage)), q(spoken));
 });
 
 test("the keyboard focus stays on an example button when its result arrives", { skip }, async () => {

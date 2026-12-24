@@ -639,9 +639,10 @@ prints them as tables. No frozen file has been changed since.
 
 Missed: target 5. Three of the 13 groups with 200 essays or more were marked too high by more than 0.10: students who
 aren't economically disadvantaged (+0.11), students of two or more races, or other (+0.11), and students without a
-disability (+0.102). Over all essays, marks were 0.08 too high on average, which is most of each gap. But two groups were
-marked lower than by people: English learners (-0.04) and students with a disability (-0.06). On dev the target had been
-missed the other way, for English learners (-0.12).
+disability (+0.102). Over all essays, marks were 0.08 too high on average, which is most of each gap. But measured against the
+human marks, the model was stricter with these students than with others: English learners (-0.04 against +0.09),
+students with a disability (-0.06 against +0.102) and economically disadvantaged students (+0.06 against +0.11). On dev
+the target had been missed the other way, for English learners (-0.12).
 
 Met, but with less behind it than the total shows: target 3. The model reached 0.77 with the five new topics counted
 together, but from 0.48 to 0.81 on a single one. Word count alone reached 0.73 on all these essays together. Every topic

@@ -137,6 +137,15 @@ test("the figures are those of the results files", { skip }, async () => {
   assert.match(await card("3"), /words.*0\.73/);
 });
 
+test("length on new topics stands under new topics, and the six skills are folded", { skip }, async () => {
+  await open("?lang=en");
+  assert.match((await all("#new"))[0], /shortest fifth/);
+  assert.doesNotMatch((await all("#known"))[0], /new topics, the shortest/i);
+  assert.equal(await count("#skills details.numbers table"), 1);
+  assert.equal(await count("#skills > .table-scroll"), 0);
+  assert.doesNotMatch(await body(), /test files were opened/);
+});
+
 test("another result in the files is another result on the page", { skip }, async () => {
   const path = join(site, "results", "targets.json");
   const kept = readFileSync(path, "utf8");

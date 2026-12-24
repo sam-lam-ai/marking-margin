@@ -109,7 +109,7 @@ def _block(found: dict) -> str:
         "|---|---|---|---|",
         f"| Counting words alone, new topics | {new['n']:,} | {found['comparison']['word_count_on_new_topics']['value']:.2f} "
         f"| {new['qwk']['value']:.2f} |",
-        f"| Qwen3-VL 8B with the marking guide and six marked examples, new topics | {found['comparison']['essays']:,} "
+        f"| Qwen3-VL 8B with the marking guide, six marked examples and tuned mark borders, new topics | {found['comparison']['essays']:,} "
         f"| {same_600[better]['value']:.2f} | {same_600['new_topics']['value']:.2f} |",
         f"| Published models of {published['parameters_millions_at_least']} million parameters or more, topics trained "
         f"on ({published['source']}) | {published['test_essays']:,}; here {overall['n']:,} "

@@ -33,7 +33,7 @@ def test_the_block_shows_the_nine_targets_met_and_missed():
     assert "The test was run once, on 23 December 2026." in block
     assert "plain means of the five topics they would be 0.76 and 0.69, both below their bars." in block
     assert "| about 70% of the 7,421 | 0.841 | 0.813 |" in block
-    assert "Qwen3-VL 8B with the marking guide and six marked examples" in block
+    assert "Qwen3-VL 8B with the marking guide, six marked examples and tuned mark borders" in block
 
 
 def test_every_word_and_figure_of_the_block_is_the_one_the_fixture_holds():
@@ -138,7 +138,7 @@ def test_the_texts_say_no_more_than_the_figures_do():
     assert overall["smd"]["value"] > max(over) / 2                      # tg.mean_5: "most of the gap"
     assert abs(targets["7a"]["value"]) < 0.001                          # tg.mean_7a: "hardly at all"
     assert new["smd"]["high"] < 0                                       # new.low, new.advice
-    assert new["by_length"][0]["average_error"] == max(fifth["average_error"] for fifth in new["by_length"])  # known.length
+    assert new["by_length"][0]["average_error"] == max(fifth["average_error"] for fifth in new["by_length"])  # new.length
     same = read("comparison")["on_the_same_essays"]                     # tg.mean_4: "So did counting words alone"
     assert same["word_count_new_topics"]["value"] > same[read("comparison")["better"]]["value"]
     assert read("joined_essays")["higher"] > 0                          # bad.length: "Length raises the mark"
@@ -163,6 +163,11 @@ def test_the_school_and_group_sentences_hold():
     known = {(row["group"], row["value"]): row.get("smd") for row in fairness["overall"]["site_model"]}
     assert known["english_learner", "Yes"] < 0 < known["english_learner", "No"]                   # tg.mean_5, grp.lower
     assert known["disability", "Identified as having disability"] < 0 < known["disability", "Not identified as having disability"]
+    ends = {(row["group"], row["value"]): (row.get("smd_low"), row.get("smd_high")) for row in fairness["overall"]["site_model"]}
+    for group, lower, other in (("english_learner", "Yes", "No"),
+                                ("disability", "Identified as having disability", "Not identified as having disability"),
+                                ("low_income", "Economically disadvantaged", "Not economically disadvantaged")):
+        assert ends[group, lower][1] < ends[group, other][0]            # grp.lower: "stricter"
     assert all(row["smd"] < -0.10 for row in fairness["overall"]["new_topic_marks"] if not row.get("too_small"))  # grp.new_note
     beyond = [row["smd"] for rows in fairness["language"].values() for row in rows
               if not row.get("too_small") and abs(row["smd"]) > 0.10]

@@ -138,8 +138,9 @@ essays together; it was not worked out for each topic.
 
 The average difference is worked out as above, on topics the model trained on. Above 0 means marked higher than by people.
 The target was within 0.10 for every group with 200 essays or more. **Three of the 13 groups missed it, all marked too
-high.** Over all essays, marks were 0.08 too high on average, which is most of the gap. But two groups were marked lower
-than by people: English learners and students with a disability.
+high.** Over all essays, marks were 0.08 too high on average, which is most of the gap. But measured against the human marks,
+the model was stricter with these students than with others: English learners, students with a disability and
+economically disadvantaged students.
 
 | Group | Essays | Average difference | Agreement | |
 |---|---|---|---|---|

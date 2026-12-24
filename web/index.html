@@ -27,13 +27,13 @@
       <!-- No spelling checker: some send what is typed to a server. -->
       <textarea id="essay" rows="9" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-describedby="on-device"></textarea>
       <div class="buttons">
-        <button type="submit" id="mark" data-text="mark.run" disabled></button>
+        <button type="submit" id="mark" data-text="mark.run" autocomplete="off" disabled></button>
       </div>
       <p class="note" id="download-note"></p>
     </form>
 
     <div id="status" hidden>
-      <p id="status-text" role="status"></p>
+      <p id="status-text"></p>
       <progress id="bar"></progress>
       <p class="note" id="status-numbers"></p>
     </div>

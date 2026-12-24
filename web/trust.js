@@ -49,6 +49,11 @@ const para = (text, name) => el("p", name ? { class: name } : {}, text);
 const link = (href, text) => el("a", { href }, text);
 const target = (id) => found.targets.find((row) => row.id === id);
 const topicName = (topic) => t(`topic.${TOPICS[topic]}`);
+/** The average gap from the human mark for the shortest and for the longest fifth of the essays. */
+function lengthGaps(fifths) {
+  const [short, long] = [fifths[0], fifths[fifths.length - 1]].map((fifth) => agreement(fifth.average_error));
+  return { short, long };
+}
 const groupKey = (row) => GROUPS[row.group][row.value];
 /** The groups of the site's model that are large enough to judge, and those of them beyond the limit. */
 function groupsJudged(limit) {
@@ -230,6 +235,7 @@ const sections = {
         smd: agreement(fresh.smd.value), first: topicName(first[0]), a: agreement(first[1].smd.value),
         second: topicName(second[0]), b: agreement(second[1].smd.value),
       })),
+      para(t("new.length", lengthGaps(fresh.by_length))),
       table([t("new.topic"), t("new.difference"), t("new.same")], topics.map(([name, one]) =>
         [topicName(name), agreement(one.smd.value), percent(one.same)])),
       para(t("new.advice")),
@@ -239,9 +245,6 @@ const sections = {
   known() {
     const { overall, quoted } = found;
     const { published_larger_models: published, competition_winner: winner } = quoted;
-    const gaps = (fifths) => [fifths[0], fifths[fifths.length - 1]].map((fifth) => agreement(fifth.average_error));
-    const [short, long] = gaps(overall.by_length);
-    const [shortNew, longNew] = gaps(found.new_topics.by_length);
     const millions = published.parameters_millions_at_least;
     return [
       para(t("known.published", {
@@ -252,7 +255,7 @@ const sections = {
       para(t("known.winner", {
         year: winner.year, qwk: winner.qwk, share: percent(winner.share_of_test_essays), source: winner.source,
       })),
-      para(t("known.length", { short, long, short_new: shortNew, long_new: longNew })),
+      para(t("known.length", lengthGaps(overall.by_length))),
       para(t("known.teacher")),
     ];
   },
@@ -323,7 +326,7 @@ const sections = {
       chart(t("grp.chart"), tree, "", [t("grp.group"), t("grp.essays"), t("grp.difference"), t("grp.agreement")],
         inOrder.map((row) => [named(row), count(row.n), bracketed(text(row.smd), interval(row.smd_low, row.smd_high, text)),
           agreement(row.qwk)])),
-      para(t("grp.lower", { a: smd("el_yes"), b: smd("el_no"), c: smd("dis_yes"), d: smd("dis_no") })),
+      para(t("grp.lower", { a: smd("el_yes"), b: smd("el_no"), c: smd("dis_yes"), d: smd("dis_no"), e: smd("poor_yes"), f: smd("poor_no") })),
       para(t("grp.small", { list: list(small.map((row) => t("grp.count", { name: named(row), n: row.n }))) })),
       para(t("grp.new_handed", { a: handed("dis_yes"), b: handed("dis_no"), c: handed("el_yes"), d: handed("el_no") })),
       el("details", { class: "numbers" }, [
@@ -348,8 +351,8 @@ const sections = {
     }));
     return [
       para(t("sk.intro", { n: count(counts.with_two_ratings) })),
-      table([t("sk.skill"), t("sk.model"), t("sk.raters"), t("sk.margin")], Object.entries(skills).map(([name, one]) =>
-        [t(`skill.${name}`), agreement(one.with_single_raters.value), agreement(one.raters.value), figure(one.margin)])),
+      numbers(table([t("sk.skill"), t("sk.model"), t("sk.raters"), t("sk.margin")], Object.entries(skills).map(([name, one]) =>
+        [t(`skill.${name}`), agreement(one.with_single_raters.value), agreement(one.raters.value), figure(one.margin)]))),
       ...(beyond.length ? [para(t("sk.groups", { n: beyond.length, all: results.length, limit: show(limit, 2) })),
         el("ul", {}, beyond.map((item) => el("li", {}, item)))] : []),
       para(t("sk.teacher")),

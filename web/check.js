@@ -276,16 +276,17 @@ function showNumbers() {
 }
 
 /** The first line with something in it: the headings, if the marks have any. */
-const firstLine = (marks) => marks.split("\n").find((line) => line.trim() !== "");
+const firstLine = (marks) => marks.split("\n").find((line) => line.replace(/[,;\s]/g, "") !== "");
 
 /**
  * Read the marks in the box. The same marks again keep all that the visitor has chosen and agreed to. After an edit the
- * columns stay as they were left, as long as the first line is the same; another first line means another table.
+ * columns stay as they were left, as long as the first line is the same; another first line means another table. Nothing
+ * chosen for the example's marks is carried over: its headings are common ones.
  */
 function check(example = false) {
   const text = byId("marks").value;
   if (checked?.text !== text) {
-    const sameTable = edited !== null && firstLine(edited.text) === firstLine(text);
+    const sameTable = edited !== null && !edited.example && firstLine(edited.text) === firstLine(text);
     const { columns, confirmed } = sameTable ? edited : { columns: null, confirmed: false };
     checked = text.trim() === "" ? null : { text, example, columns, confirmed, goneOn: false };
   }
@@ -358,5 +359,7 @@ results.then((found) => {
     document.title = `${t("check.title")} · ${t("site.name")}`;
     drawSimulation();
     draw();
-  }).then(() => { byId("run").disabled = false; });  // pressed earlier, it would leave the page dead
+  }).then(() => {
+    for (const id of ["run", "example"]) byId(id).disabled = false;  // pressed earlier, they would leave the page dead
+  });
 });

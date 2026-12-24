@@ -113,8 +113,9 @@ model's average may be at most about a tenth of a mark away from the average tha
 
 Ten of the 13 groups were inside the limit. Three were marked too high, so this target was missed: students who aren't
 economically disadvantaged, students of two or more races, or other, and students without a disability. Over all essays
-the marks were a little too high on average, which is most of the gap. But two groups were marked a little lower than by
-people: English learners and students with a disability. One more group had only 31 essays, too few to judge.
+the marks were a little too high on average, which is most of the gap. Measured against the human marks, the
+model was stricter with English learners, students with a disability and economically disadvantaged students than with
+others. One more group had only 31 essays, too few to judge.
 
 These figures are for topics the model had learned from. On new topics all 13 groups were marked too low, each by more
 than the limit, because whole topics were. And a small gap on average doesn't show that each student is treated fairly.

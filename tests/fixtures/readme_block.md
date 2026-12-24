@@ -17,7 +17,7 @@ Targets 1 and 3 count all essays together. As plain means of the five topics the
 | Compared with | Essays | Theirs | This marker |
 |---|---|---|---|
 | Counting words alone, new topics | 7,411 | 0.73 | 0.77 |
-| Qwen3-VL 8B with the marking guide and six marked examples, new topics | 600 | 0.63 | 0.74 |
+| Qwen3-VL 8B with the marking guide, six marked examples and tuned mark borders, new topics | 600 | 0.63 | 0.74 |
 | Published models of 110 million parameters or more, topics trained on (arXiv 2509.10417, Table 2) | 7,421; here 7,411 | 0.784 to 0.798 | 0.813 |
 | Winners of the 2024 Kaggle competition, topics trained on (private leaderboard) | about 70% of the 7,421 | 0.841 | 0.813 |
 

@@ -153,6 +153,7 @@ progress { width: 100%; accent-color: var(--accent); }
 .headline.missed { color: var(--error); }
 /* A wide table scrolls inside its frame rather than break its words. */
 #report td { overflow-wrap: normal; }
+#chinese table { min-width: 30rem; }
 .contents { gap: .25rem 1rem; margin-top: 1rem; }
 section { scroll-margin-top: .5rem; }
 .targets { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }

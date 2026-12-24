@@ -92,7 +92,10 @@ function drawStatus() {
   const downloading = !ready && progress;
   const key = ready ? "mark.marking" : downloading && progress.loaded < progress.total ? "mark.downloading"
     : "mark.starting";
-  if (byId("status-text").textContent !== t(key)) byId("status-text").textContent = t(key);  // said aloud once
+  if (byId("status-text").textContent !== t(key)) {
+    byId("status-text").textContent = t(key);
+    say();
+  }
   const bar = byId("bar");
   bar.setAttribute("aria-label", t(key));
   if (downloading) {
@@ -216,12 +219,18 @@ function drawExamples() {
   }));
 }
 
-/** What a screen reader hears: of a mark the label, the mark and the range only; any other message whole. */
+let voice;
+/** What a screen reader hears, from one line that is always there: how far the marking is, then of a mark the label, the mark and the range only; any other message whole. */
 function say() {
-  const done = job?.stage === "done";
-  const parts = byId("result").querySelectorAll(done ? ".label, .mark, .range" : "h2, p");
-  const words = [...parts].map((part) => part.textContent).join(!done ? " " : language === "zh" ? "。" : ". ");
-  if (byId("said").textContent !== words) byId("said").textContent = words;  // said aloud once
+  const stage = job?.stage;
+  const parts = stage === "working" ? [byId("status-text")]
+    : byId("result").querySelectorAll(stage === "done" ? ".label, .mark, .range" : "h2, p");
+  const stop = language === "zh" ? "。" : ". ";
+  const words = [...parts].map((part) => part.textContent.replace(/[.。]$/, "") + stop).join("").trim();
+  // Emptied first: a message that comes a second time would change nothing, and nothing would be heard.
+  clearTimeout(voice);
+  byId("said").textContent = "";
+  voice = setTimeout(() => { byId("said").textContent = words; }, 100);
 }
 
 function draw() {
@@ -230,8 +239,8 @@ function draw() {
   }
   byId("result").dataset.stage = job?.stage ?? "";
   byId("result").replaceChildren(...(job ? resultNodes() : []));
-  say();
   drawStatus();
+  say();
 }
 
 /** The text in the box is another one now. A download goes on; its essay's result will not show. */

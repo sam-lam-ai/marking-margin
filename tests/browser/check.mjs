@@ -32,6 +32,7 @@ async function open() {
 async function fresh() {
   await page.evaluate("window.stale = true");
   await open();
+  await page.waitFor("document.querySelector('#run:enabled') !== null", 10_000);
   if (await lang() !== "en") await click("#toggle");
 }
 
@@ -107,6 +108,21 @@ test("the check button waits for the script, so an early press can't leave a dea
   }
   await fresh();
   await page.waitFor(`!${button}.disabled`, 10_000);
+});
+
+test("the example button waits for the script too, and neither button's state outlasts a reload", { skip }, async () => {
+  await page.cdp("Emulation.setScriptExecutionDisabled", { value: true });
+  try {
+    await page.evaluate("window.stale = true");
+    await page.cdp("Page.navigate", { url: server.url + "check.html" });
+    await page.waitFor("document.readyState === 'complete' && !window.stale", 10_000);
+    assert.equal(await page.evaluate("document.getElementById('example').disabled"), true);
+    assert.equal(await page.evaluate("document.getElementById('run').getAttribute('autocomplete')"), "off");
+  } finally {
+    await page.cdp("Emulation.setScriptExecutionDisabled", { value: false });
+  }
+  await fresh();
+  await page.waitFor("!document.getElementById('example').disabled", 10_000);
 });
 
 test("the example gives a verdict, one flagged class and the figures", { skip }, async () => {
@@ -433,12 +449,19 @@ test("a group chosen by hand is still judged after a line is taken out", { skip 
 
 test("another first line means another table: the columns are a guess again", { skip }, async () => {
   const swapped = "No.\tMs Lee\tGemini\tMr Chan\n";
-  // An empty row above the headings is not the first line: it is the same in every table.
-  for (const [first, second] of [[HEADINGS, swapped], [HEADINGS, ""], [`\t\t\t\n${HEADINGS}`, `\t\t\t\n${swapped}`]]) {
+  // An empty row above the headings is not the first line: it is the same in every table. Tabs, commas or semicolons.
+  const tables = [[HEADINGS, swapped], [HEADINGS, ""], [`\t\t\t\n${HEADINGS}`, `\t\t\t\n${swapped}`]]
+    .map((table) => [...table, "\t"]);
+  for (const sign of [",", ";"]) {
+    const empty = `${sign}${sign}${sign}\n`;
+    tables.push([empty + HEADINGS, empty + swapped, sign]);
+  }
+  for (const [first, second, sign] of tables) {
+    const marks = (headings) => (headings + twoTeachers).replaceAll("\t", sign);
     await fresh();
-    await chooseGemini(first + twoTeachers);
+    await chooseGemini(marks(first));
     assert.equal(await text("#verdict .sign"), "✕");
-    await paste(second + twoTeachers, null);
+    await paste(marks(second), null);
     assert.match(await text("#verdict"), /Check the columns first/, JSON.stringify(second));
     assert.equal(await value("column-ai"), "2", JSON.stringify(second));
   }
@@ -446,8 +469,17 @@ test("another first line means another table: the columns are a guess again", { 
   await example();
   await choose("column-group", "");
   await cutLast(1);
-  assert.equal(await value("column-group"), "");
+  await choose("column-group", "");
   await example();
+  assert.equal(await value("column-group"), "3");
+});
+
+test("a column chosen for the example doesn't carry over to the visitor's own marks", { skip }, async () => {
+  await fresh();
+  await example();
+  await choose("column-group", "");
+  // The same headings as the example's.
+  await paste("id\tteacher\tai\tclass\n" + lines(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}\tA`), 40);
   assert.equal(await value("column-group"), "3");
 });
 
