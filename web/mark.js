@@ -6,7 +6,8 @@ import { countWords, oddOrder, refusal } from "./refuse.js";
 
 const SKILLS = ["cohesion", "syntax", "vocabulary", "phraseology", "grammar", "conventions"];  // as marker/config.py
 const MARKS = [1, 2, 3, 4, 5, 6];
-// No essay that taught or tested the overall mark is shorter. A shorter text gets a 1 or a 2, however good it is.
+// No essay that taught or tested the overall mark is shorter. A shorter text nearly always gets a 1 or a 2, however
+// good it is.
 const SHORTEST = 150;
 const REASONS = { short: "copy.too_short", not_english: "copy.not_english", repeated: "copy.repeated" };
 const LIMITS = ["limit.american", "limit.topics", "limit.chinese", "limit.length", "limit.bands", "limit.why",
@@ -229,7 +230,7 @@ function say() {
   const parts = stage === "working" ? [byId("status-text")]
     : byId("result").querySelectorAll(stage === "done" ? ".label, .mark, .range" : "h2, p");
   const stop = language === "zh" ? "。" : ". ";
-  const words = [...parts].map((part) => part.textContent.replace(/[.。]$/, "") + stop).join("").trim();
+  const words = [...parts].map((part) => part.textContent.replace(/[.。…]+$/, "") + stop).join("").trim();
   // Emptied first: a message that comes a second time would change nothing, and nothing would be heard.
   clearTimeout(voice);
   byId("said").textContent = "";

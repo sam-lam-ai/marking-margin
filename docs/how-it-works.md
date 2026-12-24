@@ -97,8 +97,8 @@ it had never learned how that grade is marked. A school with other tasks should 
 adjusts while it learns), got the official marking guide and six marked examples. On 600 essays on new topics it reached
 0.63, counting words 0.69 and the small model 0.74, again on the scale where 1 is always the human mark. The 0.63 is the
 large model's better result: its average mark, with borders set on practice essays. The digit it wrote reached 0.34 on
-that scale. This was one compressed model in one set-up, not trained on this dataset, not shown the task and answering
-with one digit. It says nothing about AI marking in general.
+that scale. This was one compressed model in one set-up, not fine-tuned on this dataset, not shown the task and
+answering with one digit. It says nothing about AI marking in general.
 
 **Two people.** On all six language skills, the model agreed with a rater more closely than two raters did with each
 other. That doesn't make it better than a person. It learned from the average of two people, and an average is steadier

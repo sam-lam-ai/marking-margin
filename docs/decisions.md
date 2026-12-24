@@ -646,7 +646,7 @@ the better essay alone, 32 the same and 1 a lower one. 50 of the 93 would have s
 
 ## Texts under 150 words
 
-Decision: page 1 hands every text of fewer than 150 words to the teacher and says why. The mark is still shown.
+Decision: page 1 hands every text of 50 to 149 words to the teacher and says why. The mark is still shown.
 Reason: no ASAP 2.0 essay is shorter, in training or in the test (`by_length` in `eval/results/overall.json`), so the
 model never learned what such a text is worth. This was found after the final run. Of the 40 texts under 150 words in
 `tests/fixtures/ordinary_texts.json`, all ordinary English, 35 got a 1 and 5 a 2, and 25 of the 40 would have shown

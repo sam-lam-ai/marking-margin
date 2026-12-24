@@ -269,8 +269,9 @@ test("how far the marking is goes to the same spoken line", { skip }, async () =
   await mark(long);
   await new Promise((done) => setTimeout(done, 500));
   const spoken = await spokenSoFar();
-  const stages = ["mark.starting", "mark.marking"].map((key) => strings.en[key]);
+  const stages = ["mark.starting", "mark.marking"].map((key) => strings.en[key].replace("…", ""));
   assert.ok(spoken.length > 1 && stages.some((stage) => spoken[0].startsWith(stage)), q(spoken));
+  assert.ok(!q(spoken).includes("…"), q(spoken)); // three dots and a full stop would be read out
 });
 
 test("the keyboard focus stays on an example button when its result arrives", { skip }, async () => {

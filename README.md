@@ -19,12 +19,12 @@ nine targets set before training began. It met eight and missed one.
   is perfect, 0 is chance).
 - **New topics: met, but a word counter gets nearly as far.** Agreement was 0.77 with all five topics counted together,
   and from 0.48 to 0.81 on a single topic. The target was 0.70. A marker that only counts words reached 0.73 on the same
-  essays. Your essay is probably on a new topic, so this is the one that counts.
+  essays. Your essay is probably on a new topic, so this is the result that counts.
 - **Student groups: missed.** On topics it trained on, every group's average mark had to be within 0.10 standard
   deviations (about a tenth of a mark) of the human average. Three of the 13 groups large enough to judge were marked
   too high by more than that.
 - **Chinese students' essays: no better than counting words.** This extra test, on 13,270 short letters and e-mails from
-  English exams in Beijing, had no target. Most are shorter than any essay it learned its marks from. It shows why a
+  English exams in Beijing, had no target. Most are shorter than any essay it learned its marks from. This shows why a
   school should test any AI marker on its own students first.
 
 ![The marking page with an example essay: mark 4 out of 6, likely range 3 to 4, human mark 3](docs/mark-page.png)
@@ -67,10 +67,11 @@ What limits these figures:
 - **New topics are marked too low,** most of all in the younger grades: by 0.36 standard deviations on the grade 8 topic
   and 0.63 on the grade 6 topic. A school with other tasks should expect shifted marks.
 - **The ranges are wide.** On average they cover 2.05 of the six marks. On the grade 6 topic only 80% held the human mark.
-- **Target 2** compares it with single raters, but it learned from averaged scores, which are steadier: an advantage.
-- **Qwen3-VL 8B** is an open model, used in a compressed version. It wasn't trained on this dataset, didn't see the task
-  and answered with one digit. The table has its better result; the digits it wrote reached 0.34. Counting words beat it
-  too: 0.69 on the same essays. It is one set-up, not AI marking in general.
+- **Target 2** compares the model with single raters, but it learned from averaged scores, which are steadier: an
+  advantage.
+- **Qwen3-VL 8B** is an open model, used in a compressed version. It wasn't fine-tuned on this dataset, didn't see the
+  task and answered with one digit. The table has its better result; the digits it wrote reached 0.34. Counting words
+  beat it too: 0.69 on the same essays. It is one set-up, not AI marking in general.
 - **The time** is from one laptop, with Chrome 159, on 23 December 2026.
 
 The Python code, the models and the settings were frozen before the run, and nothing was repaired in between. The freeze
@@ -79,14 +80,15 @@ each comparison can't show.
 
 ## How it works
 
-1. **Check the text.** Plain rules refuse a text that is too short, doesn't look like English or largely repeats itself.
+1. **Check the text.** Plain rules refuse a text that has under 50 words, doesn't look like English or largely
+   repeats itself.
 2. **Read the essay.** The model sees the essay and nothing else: no task, no name, no background.
 3. **Give a mark.** The model gives each mark from 1 to 6 a probability. The average mark under these probabilities
    decides the mark shown.
 4. **Give a range.** The range starts at the mark and takes in neighbours until their probabilities add up to a set level
    (conformal prediction).
-5. **Decide who marks.** The page says "Ask the teacher" if the mark isn't probable enough, the essay is too long or too
-   short, or the word order is odd. On new topics that is 27% of the test essays.
+5. **Decide who marks.** The page says "Ask the teacher" if the mark isn't probable enough, the essay is too long or
+   under 150 words, or the word order is odd. On new topics that is 27% of the test essays.
 
 Six language skills get a band each. [How it works, in plain words](docs/how-it-works.md) explains every part and what
 went wrong.
@@ -96,8 +98,8 @@ went wrong.
 - **Say why.** It gives no reasons and doesn't check facts.
 - **Follow your mark scheme.** It learned from US students' essays in grades 6 to 10 (about ages 11 to 16), marked under a
   US guide.
-- **Mark short texts or stories.** All those essays argue a point from given texts, in 150 words or more. The page hands
-  shorter texts to the teacher. Stories and most other kinds were not tested.
+- **Mark short texts or stories.** All those essays argue a point from given texts, in 150 words or more. Stories
+  and most other kinds were not tested.
 - **Ignore length.** When two practice essays on the same topic were pasted together, 93 of 126 pairs got a higher mark
   than the better essay alone.
 - **Spot every text that isn't an essay.** Of 60 unsuitable texts, 4 got past the rules that they had helped to set.
