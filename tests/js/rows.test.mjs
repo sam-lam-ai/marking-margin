@@ -245,8 +245,9 @@ test("a quote that never closes swallows nothing", () => {
 
 test("more than a tenth of the lines unread is a question", () => {
   const text = (good, bad) => `teacher\tai\n${essays(good, () => "4\t4")}\n${essays(bad, () => "4\terror")}`;
-  assert.equal(parseRows(text(90, 10)).columns.doubt, null);
-  assert.equal(parseRows(text(89, 11)).columns.doubt, "unread");
+  assert.equal(tooManyUnread(parseRows(text(90, 10))), null);
+  assert.deepEqual(tooManyUnread(parseRows(text(89, 11))), { unread: 11, all: 100 });
+  assert.equal(parseRows(text(89, 11)).columns.doubt, null); // it is no doubt about the columns
   assert.deepEqual(tooManyUnread(parseRows(text(60, 40))), { unread: 40, all: 100 });
   assert.equal(tooManyUnread(parseRows(`id\tteacher\tai\n${numbered(20)}\n\t9\t9\nTotal\t4\t4\nAverage\t4\t4`)), null);
 });
@@ -317,6 +318,7 @@ test("an odd number of quotes in comma or semicolon text leaves the line unread"
       + ["2", '"too harsh'].join(sep) + "\n" + ['see page 2"', "6", "2", "4"].join(sep));
     assert.deepEqual(found.rows.map((r) => r.line), [2], sep);
     assert.deepEqual(found.problems.map((p) => [p.line, p.reason]), [[3, "quotes"], [4, "quotes"]]);
+    assert.equal(essayLines(found), 3, sep); // both halves count, so the total shows that a cell was cut
   }
   // In tab text a lone quote is an ordinary character.
   assert.equal(parseRows('teacher\tai\tremark\n5\t4\t5" ruler').rows.length, 1);
@@ -351,5 +353,17 @@ test("a group called after its year or form is not a summary", () => {
   for (const group of ["Grade 8", "Form 3", "Year 10", "Set B", "School", "全校"]) {
     const found = parseRows(`teacher\tai\tgroup\n4\t4\t${group}\n${essays(20, () => "4\t4\tA")}`);
     assert.deepEqual([found.rows.length, found.problems, found.rows[0].group], [21, [], group], group);
+  }
+});
+
+// Fix round 4: more names for the column of groups.
+
+test("Form, Set, Gender, Sex, 班 and 性別 name the group, as whole words", () => {
+  for (const name of ["Form", "Set", "Gender", "Sex", "班", "性別"]) {
+    assert.equal(parseRows(`Teacher\tAI\t${name}\n5\t4\tA`).rows[0].group, "A", name);
+  }
+  // 班號 is a pupil's number in the class, and 班主任 the class teacher.
+  for (const name of ["Performance", "Dataset", "Essex", "班號", "班主任"]) {
+    assert.equal(parseRows(`Teacher\tAI\t${name}\n5\t4\tA`).columns.group, null, name);
   }
 });

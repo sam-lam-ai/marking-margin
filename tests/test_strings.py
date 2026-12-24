@@ -71,7 +71,7 @@ def test_every_reason_verdict_and_question_has_its_words():
     assert len(reasons) == 11
     problems = ["extra_cells", "no_teacher", "no_ai", "teacher_not_number", "ai_not_number", "summary", "thousands",
                 "outside_scale", "quotes"]
-    doubts = ["names", "repeats", "unread"]
+    doubts = ["names", "repeats"]
     keys = [*(f"reason.{key}" for key in reasons), *(f"problem.{key}" for key in problems),
             *(f"result.doubt_{key}" for key in doubts),
             *(f"verdict.{key}" for key in ["few", "dont", "second", "unclear"])]
@@ -81,13 +81,32 @@ def test_every_reason_verdict_and_question_has_its_words():
 def test_the_check_total_and_its_texts_are_worded_as_ruled():
     ruled = {
         "scale.title": ("About these marks", "關於這批分數"),
-        "scale.essays": ("Number of essays", "作文篇數"),
+        "scale.essays": ("Number of marked essays", "已評分的作文篇數"),
         "result.scale_title": ("Three numbers are needed", "請先填寫三個數字"),
-        "result.total_title": ("Check the number of essays", "請核對作文篇數"),
+        "result.total_title": ("Check the number of marked essays", "請核對已評分的作文篇數"),
+        "result.total_more": (
+            "You typed {n}, but the number of lines taken for essays is {lines}. Absent pupils, averages, totals or "
+            "notes may be among them. Look at the last lines and at the lines not read, below. Take out what isn't an "
+            "essay, or correct the number.",
+            "你填寫了 {n} 篇，但有 {lines} 行被當成作文，當中可能混入了缺席學生、平均分、總分或備註。"
+            "請查看下方的最後幾行和未能讀取的行，刪去不是作文的內容，或更正篇數。"),
+        "result.total_fewer": (
+            "You typed {n}, but the number of lines taken for essays is only {lines}. Some may be missing, or were "
+            "left out. Look at the lines not read, below. Correct the marks, the range or the number.",
+            "你填寫了 {n} 篇，但只有 {lines} 行被當成作文。可能有些行沒有貼上，或已被略過。"
+            "請查看下方未能讀取的行，然後更正分數、分數範圍或篇數。"),
         "columns.preview": ("The first and last lines, as read", "首幾行和末幾行的讀取結果"),
         "problem.quotes": ("The quotation marks don't pair up", "引號不成對"),
     }
     assert {key: (EN.get(key), ZH.get(key)) for key in ruled} == ruled
+    last = "Leave out absent pupils, blank scripts, totals, averages and other summary lines."
+    assert EN["check.hint"].endswith(f". {last}")
+    assert ZH["check.hint"].endswith("。請勿包括缺席學生、空白卷，以及總分、平均分等統計。")
+
+
+def test_the_number_of_marked_essays_has_the_same_name_in_every_text():
+    for key in ["scale.essays", "result.scale_text", "result.scale_wrong", "result.total_title"]:
+        assert "number of marked essays" in EN[key].lower() and "已評分的作文篇數" in ZH[key], key
 
 
 @pytest.mark.parametrize("name", ["index.html", "check.html"])

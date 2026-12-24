@@ -14,6 +14,7 @@ const byId = (id) => document.getElementById(id);
 // {text, example, columns: the visitor's choice or null, and what has been agreed to: confirmed (the columns),
 // goneOn (go on without the unread lines)}
 let checked = null;
+let edited = null; // what was in "checked" before the marks were changed
 let strings;
 let language;
 let simulation; // eval/results/verdict_sim.json, or null if it couldn't be loaded
@@ -47,12 +48,13 @@ function box(kind, sign, title, lines, extra = []) {
   ]);
 }
 
-// What the pasted text can't show and the visitor knows: the possible marks and the number of essays.
+// What the pasted text can't show and the visitor knows: the possible marks and the number of marked essays.
 const FIELDS = ["lowest", "highest", "essays"];
 
 /** The three numbers as the visitor typed them, or null while one is missing or they can't be right. */
 function typedNumbers() {
-  const [lowest, highest, essays] = FIELDS.map((id) => (byId(id).value === "" ? NaN : Number(byId(id).value)));
+  if (FIELDS.some((id) => byId(id).value === "")) return null; // an empty field would otherwise be read as 0
+  const [lowest, highest, essays] = FIELDS.map((id) => Number(byId(id).value));
   return highest > lowest && Number.isInteger(essays) && essays > 0 ? { lowest, highest, essays } : null;
 }
 
@@ -87,9 +89,9 @@ function drawRead(found) {
     select.value = columns[role] ?? "";
   }
 
-  // The foot of a sheet is at the end, so the last lines are shown too.
-  const shown = rows.map((row) => [row.line, ...ROLES.map((role) => row[role])]);
-  if (shown.length > 10) shown.splice(5, shown.length - 10, ["…", "", "", "", ""]);
+  // The first five lines, a line of dots, and the last five, because the foot of a sheet is at its end.
+  const all = rows.map((row) => [row.line, ...ROLES.map((role) => row[role])]);
+  const shown = all.length > 10 ? [...all.slice(0, 5), ["…", "", "", "", ""], ...all.slice(-5)] : all;
   const headings = [t("read.line"), ...ROLES.map((role) => t(`columns.${role}`))];
   byId("preview").replaceChildren(...(rows.length ? [el("h3", {}, t("columns.preview")), table(headings, shown)] : []));
 }
@@ -199,7 +201,7 @@ function drawResult(found, numbers) {
   const unread = tooManyUnread(found);
   if (columns.teacher !== null && columns.teacher === columns.ai) {
     hold(t("result.doubt_title"), t("result.same_column"));
-  } else if ((guess === "names" || guess === "repeats") && !checked.confirmed) {
+  } else if (guess && !checked.confirmed) {
     // Choosing another column doesn't lift the doubt; only saying that the table is right does.
     ask("ask-table", t("result.doubt_title"), t(`result.doubt_${guess}`), t("result.confirm"),
       () => { checked.confirmed = true; });
@@ -267,16 +269,25 @@ function showVerdict() {
 function showNumbers() {
   byId("scale").scrollIntoView();
   const [lowest, highest, essays] = FIELDS.map(byId);
-  const wrong = Number(highest.value) > Number(lowest.value) ? essays : highest;
-  ([lowest, highest, essays].find((field) => field.value === "") ?? wrong).focus({ preventScroll: true });
+  let field = [lowest, highest, essays].find(({ value }) => value === ""); // the first empty one, if there is one
+  // With none empty, one is wrong: the highest mark if it isn't above the lowest, else the number of essays.
+  if (!field) field = Number(highest.value) > Number(lowest.value) ? essays : highest;
+  field.focus({ preventScroll: true });
 }
 
-/** Read the marks in the box. The same marks again keep what the visitor has chosen and agreed to. */
+/** The first line with something in it: the headings, if the marks have any. */
+const firstLine = (marks) => marks.split("\n").find((line) => line.trim() !== "");
+
+/**
+ * Read the marks in the box. The same marks again keep all that the visitor has chosen and agreed to. After an edit the
+ * columns stay as they were left, as long as the first line is the same; another first line means another table.
+ */
 function check(example = false) {
   const text = byId("marks").value;
   if (checked?.text !== text) {
-    checked = text.trim() === "" ? null
-      : { text, example, columns: null, confirmed: false, goneOn: false };
+    const sameTable = edited !== null && firstLine(edited.text) === firstLine(text);
+    const { columns, confirmed } = sameTable ? edited : { columns: null, confirmed: false };
+    checked = text.trim() === "" ? null : { text, example, columns, confirmed, goneOn: false };
   }
   draw();
   if (!checked) return;
@@ -296,6 +307,7 @@ byId("marks").addEventListener("input", () => {
     delete field.dataset.example;
   }
   if (!checked) return;
+  edited = checked;
   checked = null;
   draw();
 });
@@ -306,11 +318,13 @@ byId("example").addEventListener("click", async () => {
     return;
   }
   byId("marks").value = await response.text();
-  ["1", "6", "100"].forEach((given, i) => {
-    byId(FIELDS[i]).value = given;
-    byId(FIELDS[i]).dataset.example = "yes";
-  });
+  // Its three numbers are marked as the example's, so that they go with the first change of its marks.
+  for (const [id, given] of [["lowest", "1"], ["highest", "6"], ["essays", "100"]]) {
+    byId(id).value = given;
+    byId(id).dataset.example = "yes";
+  }
   checked = null; // the example starts afresh
+  edited = null;
   check(true);
 });
 for (const role of ROLES) {

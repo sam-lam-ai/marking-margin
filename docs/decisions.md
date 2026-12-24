@@ -549,18 +549,21 @@ the visitor goes on without them.
 Reason: an AI that fails on many essays must not pass on the rest without being asked about.
 
 Decision: there is no verdict until the visitor has typed three numbers: the lowest and the highest possible mark, and
-the number of essays. A line with a mark outside that range is named and not counted. The marks found are never used as
-the range, and only the example data fills the numbers in.
+the number of marked essays. A line with a mark outside that range is named and not counted. The marks found are never
+used as the range, and only the example data fills the numbers in.
 Reason: these are what the person who marked knows and a pasted table can't show.
 
-Decision: the number of essays is a check total. The lines taken for essays are the lines read and the lines that
-couldn't be read, without summary lines and lines outside the range. Unless there are exactly as many as typed, there is
-no verdict and no button to go on: the marks or the number have to change.
-Reason: an average, a standard deviation or a pass count inside the range can't be told from an essay by any label, rule
-or range. In simulations of one class of 30 with marks from 0 to 100, copied as two bare columns with the whole foot
-below them, a weak marker passed in 0.4% of schools from the essays alone and in about 12% with the foot, and in up to
-68% where the marks lie close together. Unread lines are counted, so that an absent pupil's line that holds a number or
-a note can't make room for a line of the foot. The same total shows marks pasted twice, and essays that were left out.
+Decision: the number of marked essays is a check total. The lines taken for essays are the lines read and the lines
+that couldn't be read, without summary lines and lines outside the range. Unless there are exactly as many as typed,
+there is no verdict and no button to go on: the marks, the range or the number have to change.
+Reason: without a label, an average, a standard deviation or a pass count inside the range can't be told from an essay.
+In simulations of 6,000 schools, each with one class of 30 and marks from 0 to 100, copied as two bare columns, a weak
+marker passed in 0.4% of schools from the essays alone, but in about 12% when a foot of six lines was counted as well
+(average, standard deviation, highest and lowest mark, passes, pass rate). Where the marks lie closer together (a
+standard deviation of 8 instead of 15), it passed in about 41% with these six lines, and in about 67% with the number of
+essays as a seventh. Unread lines are counted, so that an absent pupil's line that holds a number or a note can't make
+room for a line of the foot. The same total shows essays that were left out and marks that were pasted twice, unless two
+such mistakes cancel out, as below.
 
 Decision: a line with a word that can only be a summary (such as "Total" or "Pass rate", 總分 or 及格率) is named and not
 counted. A word that can also be a level or a name (such as "Average", "Max" or 平均) does that only on a line without an
@@ -573,11 +576,13 @@ Reason: the foot of a sheet is at its end.
 
 What is still not caught:
 
-- A number of essays that is typed without looking, for instance copied from the page's own message.
+- A number of marked essays that is typed without looking, for instance copied from the page's own message.
 - Two papers with different highest marks in one table. The difference between the papers looks like agreement.
+- A class pasted twice in place of another of the same size: the total is right, and the same essays count twice.
 - One essay left out and one other line counted in the same table: the total is right again. This includes absent pupils
-  in a copy of two bare columns. Their lines are empty, so they are skipped, and if the number of all pupils is typed
-  while as many unlabelled lines stand at the foot, the foot is counted in their place.
+  whose lines don't count. In a copy of two bare columns these lines are empty and are skipped; with 0 from both the
+  teacher and the AI on a range that starts at 1 they are outside the range, also in a table with essay numbers. If the
+  number of all pupils is typed while as many unlabelled lines stand at the foot, the foot is counted in their place.
 - The middle line of a quoted cell that runs over three lines or more, in comma or semicolon text, is read as marks. The
   other lines of the cell are counted too, so the total normally holds the verdict.
 
@@ -588,10 +593,14 @@ Reason: "1,200" may be 1200 or 1.2, and half of a quoted cell must not be read a
 Decision: a line with more cells than the table has columns is not read, and one column can't hold both marks.
 Reason: both show that the columns don't line up.
 
-Decision: the same text checked again keeps the chosen columns and what was confirmed. Going on without unread lines
-holds only until a column or one of the three numbers is changed. The old verdict goes as soon as a number is being typed.
-Reason: pressing the main button must not bring back a table that the visitor has corrected, an answer is about the lines
-that it was given for, and a verdict must not stand next to numbers that it wasn't worked out with.
+Decision: the chosen columns and what was confirmed about them outlast an edit of the marks, as long as the first line
+that holds something stays the same. Another first line starts afresh, and so does the example data. Going on without
+unread lines holds only until the marks, a column or one of the three numbers are changed. The old verdict goes as soon
+as the marks or a number are being changed.
+Reason: the check total sends the visitor back to the marks, and the main button must not then bring back the guess that
+they have corrected: a second teacher's marks would pass for the AI's. The first line holds the headings, if there are
+any, so another one may mean another table. An answer about unread lines is about the lines that it was given for, and a
+verdict must not stand next to marks or numbers that it wasn't worked out with.
 
 Decision: at most 50 unread lines are listed, with the number of the others; the verdict box names at most five flagged
 groups.

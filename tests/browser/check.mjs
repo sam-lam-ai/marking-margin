@@ -187,7 +187,7 @@ test("one column can't be both marks", { skip }, async () => {
 test("there is no verdict until the visitor has typed all three numbers", { skip }, async () => {
   await fresh();
   await paste(twoTeachers, null); // the numbers come before any other question
-  assert.match(await text("#verdict"), /Three numbers are needed[\s\S]*Type the lowest and the highest mark that an essay can get, and the number of essays\./);
+  assert.match(await text("#verdict"), /Three numbers are needed[\s\S]*Type the lowest and the highest mark that an essay can get, and the number of marked essays\./);
   assert.equal(await text("#details"), "");
   assert.equal(await count("#confirm"), 0);
   assert.equal(await focused(), "lowest");
@@ -203,7 +203,7 @@ test("there is no verdict until the visitor has typed all three numbers", { skip
   await submit();
   assert.match(await text("#verdict"), /Three numbers are needed/);
   assert.equal(await focused(), "essays");
-  const wrong = /The highest mark must be above the lowest, and the number of essays must be a whole number\./;
+  const wrong = /The highest mark must be above the lowest, and the number of marked essays must be a whole number\./;
   for (const [highest, essays, field] of [["1", "100", "highest"], ["6", "99.5", "essays"], ["6", "0", "essays"]]) {
     await choose("highest", highest);
     await choose("essays", essays);
@@ -213,9 +213,9 @@ test("there is no verdict until the visitor has typed all three numbers", { skip
     assert.equal(await text("#details"), "");
   }
   await click("#toggle");
-  assert.match(await text("#verdict"), /請先填寫三個數字[\s\S]*最高分必須高於最低分，作文篇數必須是整數。/);
+  assert.match(await text("#verdict"), /請先填寫三個數字[\s\S]*最高分必須高於最低分，已評分的作文篇數必須是整數。/);
   await choose("essays", "");
-  assert.match(await text("#verdict"), /請填寫一篇作文可得的最低分和最高分，以及作文篇數。否則，總分或平均分一類的行可能被當成作文，令判斷出錯。/);
+  assert.match(await text("#verdict"), /請填寫一篇作文可得的最低分和最高分，以及已評分的作文篇數。否則，總分或平均分一類的行可能被當成作文，令判斷出錯。/);
   await choose("essays", "100");
   assert.match(await text("#verdict"), /請先核對欄位/);
 });
@@ -223,14 +223,14 @@ test("there is no verdict until the visitor has typed all three numbers", { skip
 test("the three numbers are above the buttons, and lines outside the scale are left out", { skip }, async () => {
   await fresh();
   assert.equal(await page.evaluate("document.querySelector('#input-form #scale').nextElementSibling.className"), "buttons");
-  assert.match(await text("#scale"), /About these marks[\s\S]*For example 1, 6 and 100[\s\S]*Number of essays/);
+  assert.match(await text("#scale"), /About these marks[\s\S]*For example 1, 6 and 100[\s\S]*Number of marked essays/);
   await example();
   assert.deepEqual(await numbers(), ["1", "6", "100"]);
   await choose("highest", "100");
   assert.match(await text("#details"), /Within 4\.95 of each other/);
   await choose("highest", "5");
   assert.match(await text("#unread"), /Outside the scale you typed/);
-  assert.match(await text("#verdict"), /Check the number of essays[\s\S]*only \d+ lines were taken/);
+  assert.match(await text("#verdict"), /Check the number of marked essays[\s\S]*the number of lines taken for essays is only \d+\./);
   // A sum without a label can't pass for an essay.
   await paste(lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n136\t136", 40);
   assert.match(await text("#verdict"), /Essays used: 40\./);
@@ -269,16 +269,16 @@ test("more or fewer lines than the number of essays hold the verdict, without a 
   const marks = "teacher\tai\n" + lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`);
   await fresh();
   await paste(marks + "\n3.5\t3.5", 40); // an average without a label
-  assert.match(await text("#verdict"), /Check the number of essays[\s\S]*You typed 40, but 41 lines were taken for essays\. Averages, totals or notes may be among them\./);
+  assert.match(await text("#verdict"), /Check the number of marked essays[\s\S]*You typed 40, but the number of lines taken for essays is 41\. Absent pupils, averages, totals or notes may be among them\./);
   assert.equal(await text("#details"), "");
   assert.equal(await count("#confirm"), 0);
   assert.match(await text("#preview"), /42\s+3\.5\s+3\.5/); // the last line is there to be seen
   await paste(marks, 45);
-  assert.match(await text("#verdict"), /You typed 45, but only 40 lines were taken for essays\. Some may be missing, or were left out\./);
+  assert.match(await text("#verdict"), /You typed 45, but the number of lines taken for essays is only 40\. Some may be missing, or were left out\./);
   await click("#toggle");
-  assert.match(await text("#verdict"), /請核對作文篇數[\s\S]*你填寫了 45 篇，但只有 40 行被當成作文。/);
+  assert.match(await text("#verdict"), /請核對已評分的作文篇數[\s\S]*你填寫了 45 篇，但只有 40 行被當成作文。/);
   await paste(marks, 39);
-  assert.match(await text("#verdict"), /你填寫了 39 篇，但有 40 行被當成作文，當中可能混入了平均分、總分或備註。/);
+  assert.match(await text("#verdict"), /你填寫了 39 篇，但有 40 行被當成作文，當中可能混入了缺席學生、平均分、總分或備註。/);
 });
 
 // Real keys, for the school test below. Text goes in as a paste or an input method would put it there.
@@ -315,7 +315,7 @@ test("a school pastes two bare columns with their foot: the number of essays fin
   const alone = [await text("#verdict h2"), await text("#details")];
   assert.match(alone[0], /Don't rely on it yet/);
   await send(`${SCHOOL}\n${FOOT}`);
-  assert.match(await text("#verdict"), /You typed 30, but 36 lines were taken for essays\./);
+  assert.match(await text("#verdict"), /You typed 30, but the number of lines taken for essays is 36\./);
   assert.equal(await text("#details"), "");
   await focusBox();
   for (let i = 0; i <= FOOT.length; i++) await press("Backspace", { code: "Backspace", windowsVirtualKeyCode: 8 });
@@ -366,6 +366,76 @@ test("a second marker is asked about, and the corrected column survives the main
   assert.equal(await text("#verdict .sign"), "✕");
 });
 
+// Fix round 4: the check total sends the visitor to the marks. The columns that they corrected must outlast the edit.
+
+/** Take the last lines out of the box with real keys, then check the marks again. */
+async function cutLast(n) {
+  await page.evaluate(`(() => {
+    const box = document.getElementById("marks");
+    box.focus();
+    box.setSelectionRange(box.value.trimEnd().split("\\n").slice(0, -${n}).join("\\n").length, box.value.length);
+  })()`);
+  await press("Backspace", { code: "Backspace", windowsVirtualKeyCode: 8 });
+  await submit();
+}
+
+const HEADINGS = "No.\tMr Chan\tMs Lee\tGemini\n";
+
+/** Put the marks in, choose the fourth column as the AI's and confirm: the guess is the third, a second teacher. */
+async function chooseGemini(marks) {
+  await paste(marks, 100);
+  await choose("column-ai", "3");
+  await click("#confirm");
+}
+
+test("taking lines out keeps the corrected columns, and the figures are the right column's", { skip }, async () => {
+  const shown = () => Promise.all([text("#verdict h2"), text("#details")]);
+  for (const headings of [HEADINGS, ""]) {
+    await fresh();
+    await chooseGemini(headings + twoTeachers);
+    const gemini = await shown();
+    assert.match(gemini[0], /Don't rely on it yet/);
+    await fresh();
+    await chooseGemini(`${headings}${twoTeachers}\n101\t\t\t\n102\t\t\t`); // two absent pupils
+    assert.match(await text("#verdict"), /the number of lines taken for essays is 102\./);
+    await cutLast(2);
+    assert.equal(await value("column-ai"), "3");
+    assert.deepEqual(await shown(), gemini);
+  }
+});
+
+test("a group chosen by hand is still judged after a line is taken out", { skip }, async () => {
+  const house = (i) => (i < 40 ? `${2 + (i % 4)}\tRed` : `${1 + (i % 4)}\tBlue`); // the AI marks Red one point higher
+  await fresh();
+  const essays = lines(80, (i) => `${i + 1}\t${1 + (i % 4)}\t${house(i)}`);
+  await paste(`No.\tTeacher\tAI\tHouse\n${essays}\n81\t\t\tBlue`, 80);
+  assert.equal(await value("column-group"), "");
+  await choose("column-group", "3");
+  await cutLast(1);
+  assert.equal(await value("column-group"), "3");
+  assert.match(await text("#verdict"), /clearly higher or lower than the teacher does: Red\./);
+});
+
+test("another first line means another table: the columns are a guess again", { skip }, async () => {
+  const swapped = "No.\tMs Lee\tGemini\tMr Chan\n";
+  // An empty row above the headings is not the first line: it is the same in every table.
+  for (const [first, second] of [[HEADINGS, swapped], [HEADINGS, ""], [`\t\t\t\n${HEADINGS}`, `\t\t\t\n${swapped}`]]) {
+    await fresh();
+    await chooseGemini(first + twoTeachers);
+    assert.equal(await text("#verdict .sign"), "✕");
+    await paste(second + twoTeachers, null);
+    assert.match(await text("#verdict"), /Check the columns first/, JSON.stringify(second));
+    assert.equal(await value("column-ai"), "2", JSON.stringify(second));
+  }
+  // The example starts afresh too, even after an edit of its own marks.
+  await example();
+  await choose("column-group", "");
+  await cutLast(1);
+  assert.equal(await value("column-group"), "");
+  await example();
+  assert.equal(await value("column-group"), "3");
+});
+
 test("the button stands below the table that it asks about", { skip }, async () => {
   const below = (table) => page.evaluate(`document.getElementById("confirm").getBoundingClientRect().top
     >= document.getElementById(${JSON.stringify(table)}).getBoundingClientRect().bottom`);
@@ -386,13 +456,14 @@ test("marks pasted twice are more lines than essays", { skip }, async () => {
   await fresh();
   const essays = lines(20, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`);
   await paste(`id\tteacher\tai\n${essays}\n${essays}`, 20);
-  assert.match(await text("#verdict"), /You typed 20, but 40 lines/);
+  assert.match(await text("#verdict"), /You typed 20, but the number of lines taken for essays is 40\./);
   assert.equal(await text("#details"), "");
 });
 
 test("many unread lines hold the verdict until the visitor goes on without them", { skip }, async () => {
+  const marks = (errors) => withHeader(100, (i) => `${i + 1}\t${1 + (i % 6)}\t${i < errors ? "error" : 1 + (i % 6)}`);
   await fresh();
-  await paste(withHeader(100, (i) => `${i + 1}\t${1 + (i % 6)}\t${i < 60 ? "error" : 1 + (i % 6)}`), 100);
+  await paste(marks(60), 100);
   assert.match(await text("#verdict"), /60 of 100 lines couldn't be read/);
   assert.equal(await text("#details"), "");
   assert.equal(await text("#confirm"), "Go on without them");
@@ -405,6 +476,9 @@ test("many unread lines hold the verdict until the visitor goes on without them"
   await choose("column-ai", "1");
   await choose("column-ai", "2");
   assert.match(await text("#verdict"), /couldn't be read\. If the AI gave no mark/);
+  await click("#confirm");
+  await paste(marks(59), null); // one of them corrected
+  assert.match(await text("#verdict"), /59 of 100 lines couldn't be read/);
 });
 
 test("a total line is named and not counted", { skip }, async () => {

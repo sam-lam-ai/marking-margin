@@ -2,12 +2,13 @@
 // group. A line that can't be read is named with a reason; only blank lines and the header are passed over.
 
 const ROLES = ["id", "teacher", "ai", "group"];
-// The words that name each column in a header: whole words in English, any part of the text in Chinese.
+// The words that name each column in a header: whole words in English, any part of the text in Chinese. Only 班 has to
+// stand by itself: 班號 is a pupil's number in the class, and 班主任 the class teacher.
 const NAMES = {
   teacher: [/\bteachers?\b/i, /老師|教師/],
   ai: [/\b(ai|machine)\b/i, /機器/],
   id: [/\b(id|essay|no|(student|candidate|script) number)\b/i, /編號|學號/],
-  group: [/\b(group|class)\b/i, /組別|班別|班級/],
+  group: [/\b(group|class|form|set|gender|sex)\b/i, /組別|班別|班級|性別|^班$/],
 };
 // A cell that is nothing but one of these words names a line of totals or averages. A word for the class or the school
 // may stand in front, and "mark" or "score" behind.
@@ -210,8 +211,8 @@ export function leaveOutsideScale(found, { lowest, highest }) {
 
 /**
  * The pasted text as rows, plus the lines that could not be read.
- * `columns` in the answer says which column was taken for what. Its `doubt` is what the visitor has to confirm: "names"
- * or "repeats" (a guess at the columns) or "unread" (many lines not read).
+ * `columns` in the answer says which column was taken for what. Its `doubt` is "names" or "repeats" if that is a guess,
+ * which the visitor has to confirm, else null.
  * Pass columns ({id, teacher, ai, group}: places from 0, or null) to choose them; then nothing about them is a guess.
  */
 export function parseRows(text, columns = null) {
@@ -246,14 +247,13 @@ export function parseRows(text, columns = null) {
   });
 
   // Essay numbers that repeat usually aren't essay numbers: marks with decimal commas look like this, for one.
-  let guess = null;
+  let doubt = null;
   if (!columns) {
     const lastIsNumbers = width === 4 && rows.some((row) => number(row.group, separator) !== null);
-    if (!found.sure) guess = "names";
-    else if (!header && repeats(rows)) guess = "repeats";
-    else if (!header && lastIsNumbers) guess = "names"; // a second marker looks just like a numbered class
+    if (!found.sure) doubt = "names";
+    else if (!header && repeats(rows)) doubt = "repeats";
+    else if (!header && lastIsNumbers) doubt = "names"; // a second marker looks just like a numbered class
   }
-  const doubt = guess ?? (tooManyUnread({ rows, problems }) ? "unread" : null);
   const names = Array.from({ length: width }, (_, i) => header?.[i] || null);
   return {
     rows,
