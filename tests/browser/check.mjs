@@ -35,25 +35,27 @@ async function fresh() {
   if (await lang() !== "en") await click("#toggle");
 }
 
-// The marks go into the box and, as a visitor would type them, the two ends of the scale; `scale` null leaves them alone.
-const paste = (marks, scale = ["1", "6"]) => page.evaluate(`(() => {
+// The marks go into the box and, as a visitor would type them, the three numbers about them: how many essays there are
+// and the two ends of the scale. With `essays` null the three fields are left alone.
+const paste = (marks, essays, scale = ["1", "6"]) => page.evaluate(`(() => {
   const box = document.getElementById("marks");
   box.value = ${JSON.stringify(marks)};
   box.dispatchEvent(new Event("input"));
-  (${JSON.stringify(scale)} ?? []).forEach((mark, i) => {
-    document.getElementById(["lowest", "highest"][i]).value = mark;
+  (${JSON.stringify(essays === null ? [] : [...scale, String(essays)])}).forEach((number, i) => {
+    document.getElementById(["lowest", "highest", "essays"][i]).value = number;
   });
   document.getElementById("input-form").requestSubmit();
 })()`);
 
 const value = (id) => page.evaluate(`document.getElementById(${JSON.stringify(id)}).value`);
-const ends = () => Promise.all([value("lowest"), value("highest")]);
+const numbers = () => Promise.all([value("lowest"), value("highest"), value("essays")]);
 const focused = () => page.evaluate("document.activeElement.id");
 const submit = () => page.evaluate("document.getElementById('input-form').requestSubmit()");
 
 const choose = (id, value) => page.evaluate(`(() => {
   const field = document.getElementById(${JSON.stringify(id)});
   field.value = ${JSON.stringify(value)};
+  field.dispatchEvent(new Event("input"));
   field.dispatchEvent(new Event("change"));
 })()`);
 
@@ -106,6 +108,10 @@ test("the example gives a verdict, one flagged class and the figures", { skip },
   const cells = (selector) => page.evaluate(
     `[...document.querySelector(${JSON.stringify(selector)}).cells].map((cell) => cell.textContent)`);
   assert.deepEqual(await cells("#preview tbody tr"), ["2", "1", "5", "4", "A"]);
+  assert.match(await text("#preview"), /The first and last lines, as read/);
+  assert.equal(await count("#preview tbody tr"), 11);
+  assert.deepEqual(await cells("#preview tbody tr:nth-child(6)"), ["…", "", "", "", ""]);
+  assert.equal((await cells("#preview tbody tr:last-child"))[0], "101");
   assert.deepEqual(await cells("#details tbody tr"), ["1", "5", "4", "1"]);
   const details = await text("#details");
   // Shown to two places, away from the limits: agreement down (0.8431), differences out (-0.118).
@@ -136,7 +142,7 @@ test("switching the language keeps the result", { skip }, async () => {
 
 test("a line that can't be read is listed, and the verdict says so", { skip }, async () => {
   await fresh();
-  await paste("teacher\tai\n" + lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n4\tabsent\n\n3\t");
+  await paste("teacher\tai\n" + lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n4\tabsent\n\n3\t", 42);
   assert.match(await text("#verdict"), /Lines that could not be read: 2\./);
   assert.match(await text("#read-count"), /Lines read: 40\. Lines not read: 2\./);
   const unread = await text("#unread");
@@ -147,7 +153,7 @@ test("a line that can't be read is listed, and the verdict says so", { skip }, a
 test("same marks: agreement can't be worked out, and nothing is NaN", { skip }, async () => {
   await fresh();
   for (const marks of [lines(40, (i) => `4\t${1 + (i % 6)}`), lines(40, () => "4\t4")]) {
-    await paste(marks);
+    await paste(marks, 40);
     assert.match(await text("#verdict"), /Not clear yet[\s\S]*All the teachers' marks are the same/);
     assert.match(await text("#details"), /Can't be worked out/);
     assert.doesNotMatch(await text("body"), /NaN|Infinity|undefined|null/);
@@ -156,7 +162,7 @@ test("same marks: agreement can't be worked out, and nothing is NaN", { skip }, 
 
 test("a guess at the columns gives no verdict until it is confirmed", { skip }, async () => {
   await fresh();
-  await paste(lines(40, (i) => `7,5,${1 + (i % 6)},5`)); // decimal commas between commas
+  await paste(lines(40, (i) => `7,5,${1 + (i % 6)},5`), 40); // decimal commas between commas
   assert.match(await text("#verdict"), /Check the columns first/);
   assert.equal(await text("#details"), "");
   await choose("column-group", ""); // changing a column is not yet saying that the table is right
@@ -178,61 +184,146 @@ test("one column can't be both marks", { skip }, async () => {
   assert.equal(await count(".verdict.second"), 1);
 });
 
-test("there is no verdict until the visitor has typed both ends of the scale", { skip }, async () => {
+test("there is no verdict until the visitor has typed all three numbers", { skip }, async () => {
   await fresh();
-  await paste(twoTeachers, null); // the scale comes before any other question
-  assert.match(await text("#verdict"), /Which marks are possible\?[\s\S]*Type the lowest and the highest mark/);
+  await paste(twoTeachers, null); // the numbers come before any other question
+  assert.match(await text("#verdict"), /Three numbers are needed[\s\S]*Type the lowest and the highest mark that an essay can get, and the number of essays\./);
   assert.equal(await text("#details"), "");
   assert.equal(await count("#confirm"), 0);
   assert.equal(await focused(), "lowest");
-  assert.deepEqual(await ends(), ["", ""]);
+  assert.deepEqual(await numbers(), ["", "", ""]);
   assert.equal(await page.evaluate("document.getElementById('lowest').placeholder"), "");
-  await choose("lowest", "1");
+  await choose("highest", "6"); // an empty lowest mark is not 0
+  await choose("essays", "100");
   await submit();
-  assert.match(await text("#verdict"), /Which marks are possible/);
-  assert.equal(await focused(), "highest");
-  await choose("highest", "1");
-  assert.match(await text("#verdict"), /The highest mark must be above the lowest\./);
-  assert.equal(await text("#details"), "");
+  assert.match(await text("#verdict"), /Three numbers are needed/);
+  assert.equal(await focused(), "lowest");
+  await choose("lowest", "1");
+  await choose("essays", "");
+  await submit();
+  assert.match(await text("#verdict"), /Three numbers are needed/);
+  assert.equal(await focused(), "essays");
+  const wrong = /The highest mark must be above the lowest, and the number of essays must be a whole number\./;
+  for (const [highest, essays, field] of [["1", "100", "highest"], ["6", "99.5", "essays"], ["6", "0", "essays"]]) {
+    await choose("highest", highest);
+    await choose("essays", essays);
+    await submit();
+    assert.match(await text("#verdict"), wrong, `${highest} ${essays}`);
+    assert.equal(await focused(), field, `${highest} ${essays}`);
+    assert.equal(await text("#details"), "");
+  }
   await click("#toggle");
-  assert.match(await text("#verdict"), /請填寫分數範圍[\s\S]*最高分必須高於最低分。/);
-  await choose("highest", "");
-  assert.match(await text("#verdict"), /請填寫一篇作文可得的最低分和最高分。否則，總分一類的行可能被當成作文，令判斷出錯。/);
-  await choose("highest", "6");
+  assert.match(await text("#verdict"), /請先填寫三個數字[\s\S]*最高分必須高於最低分，作文篇數必須是整數。/);
+  await choose("essays", "");
+  assert.match(await text("#verdict"), /請填寫一篇作文可得的最低分和最高分，以及作文篇數。否則，總分或平均分一類的行可能被當成作文，令判斷出錯。/);
+  await choose("essays", "100");
   assert.match(await text("#verdict"), /請先核對欄位/);
 });
 
-test("the scale is above the buttons, and lines outside it are left out", { skip }, async () => {
+test("the three numbers are above the buttons, and lines outside the scale are left out", { skip }, async () => {
   await fresh();
   assert.equal(await page.evaluate("document.querySelector('#input-form #scale').nextElementSibling.className"), "buttons");
-  assert.match(await text("#scale"), /Which marks are possible\?[\s\S]*For example 1 and 6/);
+  assert.match(await text("#scale"), /About these marks[\s\S]*For example 1, 6 and 100[\s\S]*Number of essays/);
   await example();
-  assert.deepEqual(await ends(), ["1", "6"]);
+  assert.deepEqual(await numbers(), ["1", "6", "100"]);
   await choose("highest", "100");
   assert.match(await text("#details"), /Within 4\.95 of each other/);
   await choose("highest", "5");
   assert.match(await text("#unread"), /Outside the scale you typed/);
+  assert.match(await text("#verdict"), /Check the number of essays[\s\S]*only \d+ lines were taken/);
   // A sum without a label can't pass for an essay.
-  await paste(lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n136\t136");
+  await paste(lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`) + "\n136\t136", 40);
   assert.match(await text("#verdict"), /Essays used: 40\./);
   assert.match(await text("#unread"), /136 \| 136\s+Outside the scale you typed/);
 });
 
-test("the example's scale is not left for the visitor's own marks; a typed one stays", { skip }, async () => {
+test("the example's numbers are not left for the visitor's own marks; typed ones stay", { skip }, async () => {
   const marks = "teacher\tai\n" + lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`);
   await fresh();
   await example();
   await paste(marks, null);
-  assert.deepEqual(await ends(), ["", ""]);
-  assert.match(await text("#verdict"), /Which marks are possible/);
-  await paste(marks, ["0", "9"]);
+  assert.deepEqual(await numbers(), ["", "", ""]);
+  assert.match(await text("#verdict"), /Three numbers are needed/);
+  await paste(marks, 40, ["0", "9"]);
   await paste(marks + "\n3\t3", null);
-  assert.deepEqual(await ends(), ["0", "9"]);
+  assert.deepEqual(await numbers(), ["0", "9", "40"]);
   await fresh();
   await example();
   await choose("highest", "7"); // now the visitor's own figure
   await paste(marks, null);
-  assert.deepEqual(await ends(), ["", "7"]);
+  assert.deepEqual(await numbers(), ["", "7", ""]);
+});
+
+test("the old verdict goes as soon as one of the three numbers is being changed", { skip }, async () => {
+  for (const [id, digit] of [["lowest", "0"], ["highest", "7"], ["essays", "1"]]) {
+    await fresh();
+    await example();
+    await page.evaluate(`(() => { const field = document.getElementById("${id}"); field.focus(); field.select(); })()`);
+    await press(digit, { text: digit }); // no Enter and no Tab, so no change event yet
+    assert.equal(await text("#verdict"), "", id);
+    assert.equal(await text("#details"), "", id);
+  }
+});
+
+test("more or fewer lines than the number of essays hold the verdict, without a button", { skip }, async () => {
+  const marks = "teacher\tai\n" + lines(40, (i) => `${1 + (i % 6)}\t${1 + (i % 6)}`);
+  await fresh();
+  await paste(marks + "\n3.5\t3.5", 40); // an average without a label
+  assert.match(await text("#verdict"), /Check the number of essays[\s\S]*You typed 40, but 41 lines were taken for essays\. Averages, totals or notes may be among them\./);
+  assert.equal(await text("#details"), "");
+  assert.equal(await count("#confirm"), 0);
+  assert.match(await text("#preview"), /42\s+3\.5\s+3\.5/); // the last line is there to be seen
+  await paste(marks, 45);
+  assert.match(await text("#verdict"), /You typed 45, but only 40 lines were taken for essays\. Some may be missing, or were left out\./);
+  await click("#toggle");
+  assert.match(await text("#verdict"), /請核對作文篇數[\s\S]*你填寫了 45 篇，但只有 40 行被當成作文。/);
+  await paste(marks, 39);
+  assert.match(await text("#verdict"), /你填寫了 39 篇，但有 40 行被當成作文，當中可能混入了平均分、總分或備註。/);
+});
+
+// Real keys, for the school test below. Text goes in as a paste or an input method would put it there.
+const press = async (key, more = {}) => {
+  await page.cdp("Input.dispatchKeyEvent", { type: "keyDown", key, ...more });
+  await page.cdp("Input.dispatchKeyEvent", { type: "keyUp", key, ...more });
+};
+const focusBox = () => page.evaluate(
+  "(() => { const box = document.getElementById('marks'); box.focus(); box.setSelectionRange(box.value.length, box.value.length); })()");
+
+// Thirty essays of a weak marker, marks from 0 to 100, then the foot of the sheet without its labels: average, standard
+// deviation, highest, lowest, passes and pass rate. Counted as essays, those six lines would pass the marker.
+const SCHOOL_MARKS = "47/55 49/54 57/49 60/55 77/74 50/58 62/54 68/58 76/68 53/33 57/54 55/64 58/63 64/68 72/78 52/63 61/59 "
+  + "70/62 55/54 49/60 67/71 69/69 51/63 61/45 37/51 75/63 60/76 70/63 67/71 60/59";
+const SCHOOL_FOOT = "60.3/60.5 9.5/9.4 77/78 37/33 26/27 87%/90%";
+const SCHOOL = SCHOOL_MARKS.split(" ").map((pair) => pair.replace("/", "\t")).join("\n");
+const FOOT = SCHOOL_FOOT.split(" ").map((pair) => pair.replace("/", "\t")).join("\n");
+
+test("a school pastes two bare columns with their foot: the number of essays finds it", { skip }, async () => {
+  const type = async (id, digits) => {
+    await page.evaluate(`document.getElementById("${id}").focus()`);
+    for (const digit of digits) await press(digit, { text: digit });
+  };
+  const send = async (marks) => {
+    await fresh();
+    await focusBox();
+    await page.cdp("Input.insertText", { text: marks });
+    await type("lowest", "0");
+    await type("highest", "100");
+    await type("essays", "30");
+    await press("Enter", { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+  };
+  await send(SCHOOL);
+  const alone = [await text("#verdict h2"), await text("#details")];
+  assert.match(alone[0], /Don't rely on it yet/);
+  await send(`${SCHOOL}\n${FOOT}`);
+  assert.match(await text("#verdict"), /You typed 30, but 36 lines were taken for essays\./);
+  assert.equal(await text("#details"), "");
+  await focusBox();
+  for (let i = 0; i <= FOOT.length; i++) await press("Backspace", { code: "Backspace", windowsVirtualKeyCode: 8 });
+  assert.equal(await page.evaluate("document.getElementById('marks').value"), SCHOOL);
+  assert.equal(await text("#verdict"), "");
+  await page.evaluate("document.getElementById('input-form').querySelector('[type=submit]').focus()");
+  await press("Enter", { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+  assert.deepEqual([await text("#verdict h2"), await text("#details")], alone);
 });
 
 test("checking the same marks again keeps what the visitor has set", { skip }, async () => {
@@ -249,7 +340,7 @@ test("checking the same marks again keeps what the visitor has set", { skip }, a
 
 test("no heading for groups when no group can be judged or named", { skip }, async () => {
   await fresh();
-  await paste("teacher\tai\tclass\n" + lines(40, (i) => `4\t${1 + (i % 6)}\tA`));
+  await paste("teacher\tai\tclass\n" + lines(40, (i) => `4\t${1 + (i % 6)}\tA`), 40);
   assert.match(await text("#details"), /The figures/);
   assert.doesNotMatch(await text("#details"), /By group/);
 });
@@ -257,7 +348,7 @@ test("no heading for groups when no group can be judged or named", { skip }, asy
 test("the verdict box names at most five flagged groups", { skip }, async () => {
   await fresh();
   await paste("teacher\tai\tclass\n"
-    + lines(280, (i) => `${1 + (i % 4)}\t${2 + (i % 4)}\tC${Math.floor(i / 40)}`));
+    + lines(280, (i) => `${1 + (i % 4)}\t${2 + (i % 4)}\tC${Math.floor(i / 40)}`), 280);
   assert.ok((await text("#verdict")).includes("C0, C1, C2, C3, C4 and 2 more"), await text("#verdict"));
 });
 
@@ -266,7 +357,7 @@ const twoTeachers = lines(100, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}\
 
 test("a second marker is asked about, and the corrected column survives the main button", { skip }, async () => {
   await fresh();
-  await paste(twoTeachers);
+  await paste(twoTeachers, 100);
   assert.match(await text("#verdict"), /Check the columns first/);
   await choose("column-ai", "3");
   await click("#confirm");
@@ -279,9 +370,9 @@ test("the button stands below the table that it asks about", { skip }, async () 
   const below = (table) => page.evaluate(`document.getElementById("confirm").getBoundingClientRect().top
     >= document.getElementById(${JSON.stringify(table)}).getBoundingClientRect().bottom`);
   await fresh();
-  await paste(twoTeachers);
+  await paste(twoTeachers, 100);
   assert.equal(await below("preview"), true);
-  await paste("teacher\tai\n4\t4\n4\terror");
+  await paste("teacher\tai\n4\t4\n4\terror", 2);
   assert.equal(await below("unread"), true);
   // The question about unread lines stands with those lines, above the columns.
   assert.equal(await page.evaluate("document.getElementById('confirm').parentElement.id"), "ask-lines");
@@ -291,22 +382,17 @@ test("the button stands below the table that it asks about", { skip }, async () 
 
 const withHeader = (n, line) => `id\tteacher\tai\n${lines(n, line)}`;
 
-test("essays pasted twice are asked about", { skip }, async () => {
+test("marks pasted twice are more lines than essays", { skip }, async () => {
   await fresh();
   const essays = lines(20, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`);
-  await paste(`id\tteacher\tai\n${essays}\n${essays}`);
-  assert.match(await text("#verdict"), /appear twice/);
+  await paste(`id\tteacher\tai\n${essays}\n${essays}`, 20);
+  assert.match(await text("#verdict"), /You typed 20, but 40 lines/);
   assert.equal(await text("#details"), "");
-  await choose("column-id", "");
-  assert.match(await text("#verdict"), /appear twice/);
-  assert.equal(await text("#details"), "");
-  await click("#confirm");
-  assert.match(await text("#verdict"), /Essays used: 40\./);
 });
 
 test("many unread lines hold the verdict until the visitor goes on without them", { skip }, async () => {
   await fresh();
-  await paste(withHeader(100, (i) => `${i + 1}\t${1 + (i % 6)}\t${i < 60 ? "error" : 1 + (i % 6)}`));
+  await paste(withHeader(100, (i) => `${i + 1}\t${1 + (i % 6)}\t${i < 60 ? "error" : 1 + (i % 6)}`), 100);
   assert.match(await text("#verdict"), /60 of 100 lines couldn't be read/);
   assert.equal(await text("#details"), "");
   assert.equal(await text("#confirm"), "Go on without them");
@@ -323,7 +409,7 @@ test("many unread lines hold the verdict until the visitor goes on without them"
 
 test("a total line is named and not counted", { skip }, async () => {
   await fresh();
-  await paste(withHeader(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`) + "\nTotal\t136\t136\n\t1,200\t3");
+  await paste(withHeader(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`) + "\nTotal\t136\t136\n\t1,200\t3", 41);
   assert.match(await text("#verdict"), /Essays used: 40\./);
   const unread = await text("#unread");
   assert.match(unread, /Looks like a total or average, not an essay/);
@@ -332,13 +418,13 @@ test("a total line is named and not counted", { skip }, async () => {
 
 test("a column without a heading is offered by its number", { skip }, async () => {
   await fresh();
-  await paste("id\tteacher\tai\t\n1\t4\t4\tfar off");
+  await paste("id\tteacher\tai\t\n1\t4\t4\tfar off", 1);
   assert.match(await text("#column-group"), /Column 4/);
 });
 
 test("what is pasted is shown as text, never as HTML", { skip }, async () => {
   await fresh();
-  await paste("teacher\tai\tclass\n" + lines(30, () => "4\t5\t<b>x</b>") + "\n" + lines(30, (i) => `${1 + (i % 6)}\t3\t<i>y</i>`));
+  await paste("teacher\tai\tclass\n" + lines(30, () => "4\t5\t<b>x</b>") + "\n" + lines(30, (i) => `${1 + (i % 6)}\t3\t<i>y</i>`), 60);
   assert.match(await text("#details"), /<b>x<\/b>/);
   assert.equal(await count("main td b, main td i, #verdict b, #verdict i"), 0);
 });
@@ -377,7 +463,7 @@ test("the address names the language, and the links carry it", { skip }, async (
 test("another column can be chosen as the group", { skip }, async () => {
   await fresh();
   await paste("id\tteacher\tai\tclass\tschool set\n"
-    + lines(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}\tA\tMonday`));
+    + lines(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}\tA\tMonday`), 40);
   await choose("column-group", "4");
   assert.match(await text("#details"), /By group[\s\S]*Monday/);
 });
@@ -388,16 +474,16 @@ test("essays with 0 from both are pointed out with the verdict, and still counte
     + "again: they make any marker look better.";
   await fresh();
   const scale = ["0", "6"];
-  await paste(marks(40), scale);
+  await paste(marks(40), 44, scale);
   assert.ok((await text("#verdict")).includes(notice), await text("#verdict"));
   assert.match(await text("#verdict"), /Essays used: 44\./);
   await click("#toggle");
   assert.ok((await text("#verdict")).includes(
     "老師和 AI 都給 0 分的作文：2 篇。如果是空白卷，請刪去後再檢查，因為它們會令任何 AI 看來更準確。"));
   await fresh();
-  await paste(marks(10), scale); // too few to judge
+  await paste(marks(10), 14, scale); // too few to judge
   assert.doesNotMatch(await text("#verdict"), /0 from both/);
-  await paste(marks(40).replaceAll("\n0\t0", ""), scale);
+  await paste(marks(40).replaceAll("\n0\t0", ""), 42, scale);
   assert.doesNotMatch(await text("#verdict"), /0 from both/);
 });
 
@@ -435,15 +521,16 @@ test("phone and desktop, light and dark, both languages: no sideways scrolling",
         await shot(`${name}-verdict`, false);
         await shot(`${name}-whole`, true);
         // Lines that can't be read make the widest table.
-        await paste("teacher\tai\n5\t4\nabsent from the test, see the note in the register\t3");
+        await paste("teacher\tai\n5\t4\nabsent from the test, see the note in the register\t3", 2);
         const [scroll, inner] = await page.evaluate(
           "[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
         assert.ok(scroll <= inner && inner <= width, `${name}: ${scroll} wide in ${inner}`);
         await shot(`${name}-unread`, true);
         const essays = lines(40, (i) => `${i + 1}\t${1 + (i % 6)}\t${1 + (i % 6)}`);
-        for (const [kind, marks] of [["total", `id\tteacher\tai\n${essays}\nTotal\t136\t136`],
-          ["columns", twoTeachers], ["many", `id\tteacher\tai\n${essays}\n${lines(8, (i) => `${i + 41}\t4\terror`)}`]]) {
-          await paste(marks);
+        for (const [kind, marks, n] of [["total", `id\tteacher\tai\n${essays}\nTotal\t136\t136`, 40],
+          ["columns", twoTeachers, 100], ["many", `id\tteacher\tai\n${essays}\n${lines(8, (i) => `${i + 41}\t4\terror`)}`, 48],
+          ["more", `id\tteacher\tai\n${essays}\n\t4\t4`, 40], ["fewer", `id\tteacher\tai\n${essays}`, 45]]) {
+          await paste(marks, n);
           await shot(`${name}-${kind}`, false);
           await shot(`${name}-${kind}-whole`, true);
           const wide = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");

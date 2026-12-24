@@ -33,9 +33,6 @@ const MAYBE_SUMMARY = [
 // "Class A" and "A class" are one class by its letter.
 const BY_LETTER = new RegExp(`\\b(${FRONT.join("|")}) [a-z]\\b|\\b[a-z] (class)\\b`);
 const LABEL_SHARE = 0.1;
-// These are also people's and groups' names, so they count only at the foot of a table.
-const ALSO_NAMES = ["max", "min", "sum"];
-const FOOT = 5;
 // Above this share of unread lines, the rows that are left may not speak for the marker.
 const UNREAD_SHARE = 0.1;
 
@@ -161,13 +158,12 @@ function countLabels(table) {
  * Whether a line is labelled as a summary. A word such as "Average" may be an ordinary value, such as a group's name:
  * it isn't one on a line with its own essay number, or when many lines hold it.
  */
-function isSummary({ cells }, position, table, idColumn, counts) {
+function isSummary({ cells }, table, idColumn, counts) {
   const labels = cells.map(labelIn).filter(Boolean);
   if (labels.some((label) => label.only)) return true;
   const id = idColumn === null ? "" : cells[idColumn] ?? "";
   if (id !== "" && !labelIn(id)) return false;
-  return labels.some(({ word }) => counts.get(word) <= table.length * LABEL_SHARE
-    && (!ALSO_NAMES.includes(word) || position >= table.length - FOOT));
+  return labels.some(({ word }) => counts.get(word) <= table.length * LABEL_SHARE);
 }
 
 /** Why a line that should be an essay can't be read ({reason}, and the cell where the words need it), or null. */
@@ -182,10 +178,15 @@ function fault(cells, width, columns, separator) {
   return null;
 }
 
-/** Whether an essay number turns up twice; with `alsoGroup`, only twice in the same group counts. */
-function repeats(rows, alsoGroup) {
-  const keys = rows.filter((row) => row.id !== "").map((row) => (alsoGroup ? `${row.id}\n${row.group}` : row.id));
-  return new Set(keys).size < keys.length;
+/** Whether an essay number turns up twice. */
+function repeats(rows) {
+  const ids = rows.map((row) => row.id).filter((id) => id !== "");
+  return new Set(ids).size < ids.length;
+}
+
+/** How many lines were taken for essays, read or not: the figure to hold against the visitor's own count. */
+export function essayLines({ rows, problems }) {
+  return rows.length + problems.filter(({ reason }) => reason !== "summary" && reason !== "outside_scale").length;
 }
 
 /**
@@ -210,7 +211,7 @@ export function leaveOutsideScale(found, { lowest, highest }) {
 /**
  * The pasted text as rows, plus the lines that could not be read.
  * `columns` in the answer says which column was taken for what. Its `doubt` is what the visitor has to confirm: "names"
- * or "repeats" (a guess at the columns), "twice" (essays that seem pasted twice) or "unread" (many lines not read).
+ * or "repeats" (a guess at the columns) or "unread" (many lines not read).
  * Pass columns ({id, teacher, ai, group}: places from 0, or null) to choose them; then nothing about them is a guess.
  */
 export function parseRows(text, columns = null) {
@@ -225,12 +226,12 @@ export function parseRows(text, columns = null) {
   const counts = countLabels(table);
   const rows = [];
   const problems = [];
-  table.forEach((entry, position) => {
+  table.forEach((entry) => {
     const { line, raw, cells } = entry;
     // Half of a quoted cell that runs over two lines must not be read as marks.
     const cut = separator !== "\t" && raw.split('"').length % 2 === 0;
     const why = cut ? { reason: "quotes" }
-      : isSummary(entry, position, table, chosen.id, counts) ? { reason: "summary" }
+      : isSummary(entry, table, chosen.id, counts) ? { reason: "summary" }
         : fault(cells, width, chosen, separator);
     if (why) problems.push({ line, text: raw, ...why });
     else {
@@ -249,17 +250,15 @@ export function parseRows(text, columns = null) {
   if (!columns) {
     const lastIsNumbers = width === 4 && rows.some((row) => number(row.group, separator) !== null);
     if (!found.sure) guess = "names";
-    else if (!header && repeats(rows, false)) guess = "repeats";
+    else if (!header && repeats(rows)) guess = "repeats";
     else if (!header && lastIsNumbers) guess = "names"; // a second marker looks just like a numbered class
   }
-  const twice = header !== null && repeats(rows, true);
-  const doubt = guess ?? (twice ? "twice" : tooManyUnread({ rows, problems }) && "unread") ?? null;
+  const doubt = guess ?? (tooManyUnread({ rows, problems }) ? "unread" : null);
   const names = Array.from({ length: width }, (_, i) => header?.[i] || null);
   return {
     rows,
     problems,
     columns: { ...Object.fromEntries(ROLES.map((role) => [role, chosen[role]])), names, doubt },
-    twice,
     texts: new Map(table.map(({ line, raw }) => [line, raw])),
   };
 }

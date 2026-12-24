@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { leaveOutsideScale, parseRows, tooManyUnread } from "../../web/rows.js";
+import { essayLines, leaveOutsideScale, parseRows, tooManyUnread } from "../../web/rows.js";
 import { checkMarker } from "../../web/stats.js";
 
 const marks = (text, columns) => parseRows(text, columns).rows.map((r) => [r.teacher, r.ai]);
@@ -156,9 +156,9 @@ test("without a number column, a common label is an ordinary value", () => {
   assert.deepEqual([parseRows(text).rows.length, parseRows(text).problems], [20, []]);
 });
 
-test("Max, Min and Sum are names too, except near the end", () => {
-  const text = `teacher\tai\tgroup\n4\t4\tMax\n${essays(20, () => "4\t4\tA")}\n90\t95\tSum`;
-  assert.deepEqual(why(text), [[23, "summary"]]);
+test("Max, Min and Sum count wherever they stand, like the other words that can also be a name", () => {
+  const found = `teacher\tai\tremark\n80\t82\tMax\n35\t33\tMin\n99\t99\tSum\n${essays(30, () => "4\t4\t")}`;
+  assert.deepEqual(why(found), [[2, "summary"], [3, "summary"], [4, "summary"]]);
 });
 
 test("a typed scale leaves out the lines outside it", () => {
@@ -193,11 +193,33 @@ test("remarks in a column without a heading cost no line", () => {
   assert.deepEqual(chosen(parseRows("Mr Chan\tGemini\t\n5\t4\t").columns), [null, 0, 1, null]);
 });
 
-test("the same essays twice under a header are a question", () => {
+// Fix round 3: the lines taken for essays are held against the visitor's own count.
+
+test("lines taken for essays: the lines read and the unread ones, without summaries and lines outside the scale", () => {
+  const text = `id\tteacher\tai\n${numbered(20)}\n21\tabsent\t4\n22\t\t\n\t55\t55\nTotal\t4\t4`;
+  const found = leaveOutsideScale(parseRows(text), { lowest: 1, highest: 6 });
+  assert.deepEqual(found.problems.map((p) => p.reason), ["teacher_not_number",
+    "no_teacher", "outside_scale", "summary"]);
+  assert.equal(essayLines(found), 22);
+});
+
+test("marks pasted twice double the lines, and nothing else is asked", () => {
   const rows = essays(15, (i) => `${i}\t4\t4\tA`);
-  assert.equal(parseRows(`id\tteacher\tai\tclass\n${rows}\n${rows}`).columns.doubt, "twice");
-  assert.equal(parseRows(`id\tteacher\tai\tclass\n${rows}\n${rows.replaceAll("A", "B")}`).columns.doubt, null);
-  assert.equal(parseRows(`id\tteacher\tai\tclass\n${rows}\n${rows}`, { id: 0, teacher: 1, ai: 2, group: 3 }).twice, true);
+  const found = parseRows(`id\tteacher\tai\tclass\n${rows}\n${rows}`);
+  assert.deepEqual([found.columns.doubt, essayLines(found)], [null, 30]);
+});
+
+test("lines outside the scale count towards the tenth of unread lines, and keep their place in the list", () => {
+  const text = `teacher\tai\n${essays(8, () => "4\t4")}\n44\t4\n4\terror\n44\t4`;
+  const found = leaveOutsideScale(parseRows(text), { lowest: 1, highest: 6 });
+  assert.deepEqual(tooManyUnread(found), { unread: 3, all: 11 });
+  assert.deepEqual(found.problems.map((p) => p.line), [10, 11, 12]);
+});
+
+test("a word that can also be a name is a summary on a tenth of the lines, and on no more", () => {
+  const text = (plain, labelled) => `teacher\tai\tremark\n${essays(plain, () => "4\t4\t")}\n${essays(labelled, () => "4\t4\tAverage")}`;
+  assert.equal(parseRows(text(20, 2)).rows.length, 20); // 2 of 22
+  assert.equal(parseRows(text(18, 3)).rows.length, 21); // 3 of 21
 });
 
 test("1,200 is not read as 1.2", () => {

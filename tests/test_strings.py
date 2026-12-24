@@ -71,11 +71,23 @@ def test_every_reason_verdict_and_question_has_its_words():
     assert len(reasons) == 11
     problems = ["extra_cells", "no_teacher", "no_ai", "teacher_not_number", "ai_not_number", "summary", "thousands",
                 "outside_scale", "quotes"]
-    doubts = ["names", "repeats", "twice", "unread"]
+    doubts = ["names", "repeats", "unread"]
     keys = [*(f"reason.{key}" for key in reasons), *(f"problem.{key}" for key in problems),
             *(f"result.doubt_{key}" for key in doubts),
             *(f"verdict.{key}" for key in ["few", "dont", "second", "unclear"])]
     assert sorted(set(keys) - set(EN)) == []
+
+
+def test_the_check_total_and_its_texts_are_worded_as_ruled():
+    ruled = {
+        "scale.title": ("About these marks", "關於這批分數"),
+        "scale.essays": ("Number of essays", "作文篇數"),
+        "result.scale_title": ("Three numbers are needed", "請先填寫三個數字"),
+        "result.total_title": ("Check the number of essays", "請核對作文篇數"),
+        "columns.preview": ("The first and last lines, as read", "首幾行和末幾行的讀取結果"),
+        "problem.quotes": ("The quotation marks don't pair up", "引號不成對"),
+    }
+    assert {key: (EN.get(key), ZH.get(key)) for key in ruled} == ruled
 
 
 @pytest.mark.parametrize("name", ["index.html", "check.html"])

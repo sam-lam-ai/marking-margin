@@ -542,33 +542,42 @@ header whose last one holds numbers; or essay numbers that repeat without a head
 count as confirming.
 Reason: a second human marker, or marks with decimal commas, otherwise read as a good AI without a word.
 
-Decision: essay numbers that appear twice in the same group, under a header, are asked about.
-Reason: the same marks pasted twice pass the rule of 30 essays with half as many, and narrow the intervals.
-
 Decision: when more than a tenth of the lines can't be read (summary lines not counted), the verdict is held back until
 the visitor goes on without them.
 Reason: an AI that fails on many essays must not pass on the rest without being asked about.
 
-Decision: there is no verdict until the visitor has typed the lowest and the highest possible mark. A line with a mark
-outside that range is named and not counted. The marks found are never used as the range, and only the example data
-fills it in.
-Reason: a line of totals can turn "don't rely on it yet" into "can serve as a second opinion", and a teacher knows which
-marks are possible. Guessing totals from labels and sums let some in and threw out real essays.
+Decision: there is no verdict until the visitor has typed three numbers: the lowest and the highest possible mark, and
+the number of essays. A line with a mark outside that range is named and not counted. The marks found are never used as
+the range, and only the example data fills the numbers in.
+Reason: these are what the person who marked knows and a pasted table can't show.
+
+Decision: the number of essays is a check total. The lines taken for essays are the lines read and the lines that
+couldn't be read, without summary lines and lines outside the range. Unless there are exactly as many as typed, there is
+no verdict and no button to go on: the marks or the number have to change.
+Reason: an average, a standard deviation or a pass count inside the range can't be told from an essay by any label, rule
+or range. In simulations of one class of 30 with marks from 0 to 100, copied as two bare columns with the whole foot
+below them, a weak marker passed in 0.4% of schools from the essays alone and in about 12% with the foot, and in up to
+68% where the marks lie close together. Unread lines are counted, so that an absent pupil's line that holds a number or
+a note can't make room for a line of the foot. The same total shows marks pasted twice, and essays that were left out.
 
 Decision: a line with a word that can only be a summary (such as "Total" or "Pass rate", 總分 or 及格率) is named and not
 counted. A word that can also be a level or a name (such as "Average", "Max" or 平均) does that only on a line without an
-essay number of its own, when at most a tenth of the lines hold it; "Max", "Min" and "Sum" only in the last five lines.
-No line is judged by adding up marks.
-Reason: a summary inside the range, such as an average or a pass count, has only its label to show what it is. A group or
-a pupil can carry the second kind of word.
+essay number of its own, when at most a tenth of the lines hold it. No line is judged by adding up marks.
+Reason: the labels take an ordinary foot out, so that nobody has to delete it by hand. A group or a pupil can carry the
+second kind of word.
 
-What is still not caught: a line of averages or standard deviations inside the range, without a label or with one that
-isn't on the page's lists, counts as an essay. An average moves the figures a little. A standard deviation can move
-the verdict: it lies far below the marks and is alike in both columns, so it reads as agreement. In simulations of 200
-schools with 30 essays and a marker at the limit (agreement 0.70), an unlabelled line of averages and one of standard
-deviations raised the share of "can serve as a second opinion" from 9% to 28% with marks from 0 to 100, and from 6.5% to
-10.5% with marks from 1 to 6. A line in the middle of a quoted cell that runs over three lines or more, in comma or
-semicolon text, is not caught either.
+Decision: the table of lines as read shows the first five and the last five.
+Reason: the foot of a sheet is at its end.
+
+What is still not caught:
+
+- A number of essays that is typed without looking, for instance copied from the page's own message.
+- Two papers with different highest marks in one table. The difference between the papers looks like agreement.
+- One essay left out and one other line counted in the same table: the total is right again. This includes absent pupils
+  in a copy of two bare columns. Their lines are empty, so they are skipped, and if the number of all pupils is typed
+  while as many unlabelled lines stand at the foot, the foot is counted in their place.
+- The middle line of a quoted cell that runs over three lines or more, in comma or semicolon text, is read as marks. The
+  other lines of the cell are counted too, so the total normally holds the verdict.
 
 Decision: a comma followed by exactly three digits is not read. In comma or semicolon text, neither is a line with an odd
 number of double quotes. Both lines are named.
@@ -578,10 +587,9 @@ Decision: a line with more cells than the table has columns is not read, and one
 Reason: both show that the columns don't line up.
 
 Decision: the same text checked again keeps the chosen columns and what was confirmed. Going on without unread lines
-holds only until a column or the range is changed, and taking the essay number away doesn't answer the question about
-repeated essays.
-Reason: pressing the main button must not bring back a table that the visitor has corrected, and an answer is about the
-lines that it was given for.
+holds only until a column or one of the three numbers is changed. The old verdict goes as soon as a number is being typed.
+Reason: pressing the main button must not bring back a table that the visitor has corrected, an answer is about the lines
+that it was given for, and a verdict must not stand next to numbers that it wasn't worked out with.
 
 Decision: at most 50 unread lines are listed, with the number of the others; the verdict box names at most five flagged
 groups.

@@ -1,6 +1,6 @@
 // Page 3: a school pastes its own marks next to its AI marker's and gets a verdict. Nothing leaves the browser.
 import { el, fill, startPage } from "./app.js";
-import { leaveOutsideScale, parseRows, tooManyUnread } from "./rows.js";
+import { essayLines, leaveOutsideScale, parseRows, tooManyUnread } from "./rows.js";
 import { checkMarker } from "./stats.js";
 
 const ROLES = ["id", "teacher", "ai", "group"];
@@ -12,7 +12,7 @@ const byId = (id) => document.getElementById(id);
 
 // What the visitor has done; the page is drawn again from this after every change and language switch.
 // {text, example, columns: the visitor's choice or null, and what has been agreed to: confirmed (the columns),
-// different (no essay pasted twice), goneOn (go on without the unread lines)}
+// goneOn (go on without the unread lines)}
 let checked = null;
 let strings;
 let language;
@@ -47,18 +47,13 @@ function box(kind, sign, title, lines, extra = []) {
   ]);
 }
 
-const ENDS = ["lowest", "highest"];
+// What the pasted text can't show and the visitor knows: the possible marks and the number of essays.
+const FIELDS = ["lowest", "highest", "essays"];
 
-/** The scale as the visitor typed it, or null while a number is missing or the two can't be right. */
-function typedScale() {
-  const [lowest, highest] = ENDS.map((end) => (byId(end).value === "" ? null : Number(byId(end).value)));
-  return lowest !== null && highest !== null && highest > lowest ? { lowest, highest } : null;
-}
-
-/** In place of a verdict: which marks are possible has to be known before any line can count as an essay. */
-function askScale() {
-  const both = ENDS.every((end) => byId(end).value !== "");
-  hold(t("result.scale_title"), t(both ? "result.scale_wrong" : "result.scale_text"));
+/** The three numbers as the visitor typed them, or null while one is missing or they can't be right. */
+function typedNumbers() {
+  const [lowest, highest, essays] = FIELDS.map((id) => (byId(id).value === "" ? NaN : Number(byId(id).value)));
+  return highest > lowest && Number.isInteger(essays) && essays > 0 ? { lowest, highest, essays } : null;
 }
 
 const reasonText = ({ reason, cell }) => t(`problem.${reason}`, cell === undefined ? {}
@@ -92,11 +87,11 @@ function drawRead(found) {
     select.value = columns[role] ?? "";
   }
 
-  byId("preview").replaceChildren(...(rows.length ? [
-    el("h3", {}, t("columns.preview")),
-    table([t("read.line"), ...ROLES.map((role) => t(`columns.${role}`))],
-      rows.slice(0, 5).map((row) => [row.line, ...ROLES.map((role) => row[role])])),
-  ] : []));
+  // The foot of a sheet is at the end, so the last lines are shown too.
+  const shown = rows.map((row) => [row.line, ...ROLES.map((role) => row[role])]);
+  if (shown.length > 10) shown.splice(5, shown.length - 10, ["…", "", "", "", ""]);
+  const headings = [t("read.line"), ...ROLES.map((role) => t(`columns.${role}`))];
+  byId("preview").replaceChildren(...(rows.length ? [el("h3", {}, t("columns.preview")), table(headings, shown)] : []));
 }
 
 function figureList(found) {
@@ -197,12 +192,10 @@ function ask(place, title, text, label, agree) {
 }
 
 /** The verdict and the figures, or the first thing that the visitor has to settle before them. */
-function drawResult(found, scale) {
+function drawResult(found, numbers) {
   const { rows, problems, columns } = found;
-  const first = parseRows(checked.text); // as read before any choice of the visitor's
-  const guess = first.columns.doubt;
-  // Taking the number column away doesn't answer whether the marks were pasted twice.
-  const twice = found.twice || first.twice;
+  const guess = parseRows(checked.text).columns.doubt; // as read before any choice of the visitor's
+  const lines = essayLines(found);
   const unread = tooManyUnread(found);
   if (columns.teacher !== null && columns.teacher === columns.ai) {
     hold(t("result.doubt_title"), t("result.same_column"));
@@ -210,16 +203,17 @@ function drawResult(found, scale) {
     // Choosing another column doesn't lift the doubt; only saying that the table is right does.
     ask("ask-table", t("result.doubt_title"), t(`result.doubt_${guess}`), t("result.confirm"),
       () => { checked.confirmed = true; });
-  } else if (twice && !checked.different) {
-    ask("ask-table", t("result.twice_title"), t("result.doubt_twice"), t("result.different"),
-      () => { checked.different = true; });
+  } else if (lines !== numbers.essays) {
+    // No button: only other marks or another number settle this.
+    const key = lines > numbers.essays ? "result.total_more" : "result.total_fewer";
+    hold(t("result.total_title"), t(key, { n: numbers.essays, lines }));
   } else if (unread && !checked.goneOn) {
     ask("ask-lines", t("result.unread_title"), t("result.doubt_unread", unread), t("result.go_on"),
       () => { checked.goneOn = true; });
   } else if (!rows.length) {
     hold(t("read.title"), t("result.none"));
   } else {
-    const result = checkMarker(rows, scale);
+    const result = checkMarker(rows, numbers);
     drawVerdict(result, problems.length, rows.filter((row) => row.teacher === 0 && row.ai === 0).length);
     drawDetails(result);
   }
@@ -235,11 +229,13 @@ function draw() {
     return;
   }
   const parsed = parseRows(checked.text, checked.columns);
-  const scale = typedScale();
-  const found = scale ? leaveOutsideScale(parsed, scale) : parsed;
+  const numbers = typedNumbers();
+  const found = numbers ? leaveOutsideScale(parsed, numbers) : parsed;
   drawRead(found);
-  if (scale) drawResult(found, scale);
-  else askScale();
+  // Without the three numbers no line can count as an essay, so they are asked for before anything else.
+  const all = FIELDS.every((id) => byId(id).value !== "");
+  if (numbers) drawResult(found, numbers);
+  else hold(t("result.scale_title"), t(all ? "result.scale_wrong" : "result.scale_text"));
 }
 
 function drawSimulation() {
@@ -267,11 +263,12 @@ function showVerdict() {
   byId("verdict").scrollIntoView();
 }
 
-/** Send the visitor to the first end of the scale that is still empty, with the box that asks for it in sight. */
-function showScale() {
+/** Send the visitor to the first of the three numbers that is empty or wrong, with its box in sight. */
+function showNumbers() {
   byId("scale").scrollIntoView();
-  const fields = ENDS.map(byId);
-  (fields.find((field) => field.value === "") ?? byId("highest")).focus({ preventScroll: true });
+  const [lowest, highest, essays] = FIELDS.map(byId);
+  const wrong = Number(highest.value) > Number(lowest.value) ? essays : highest;
+  ([lowest, highest, essays].find((field) => field.value === "") ?? wrong).focus({ preventScroll: true });
 }
 
 /** Read the marks in the box. The same marks again keep what the visitor has chosen and agreed to. */
@@ -279,12 +276,12 @@ function check(example = false) {
   const text = byId("marks").value;
   if (checked?.text !== text) {
     checked = text.trim() === "" ? null
-      : { text, example, columns: null, confirmed: false, different: false, goneOn: false };
+      : { text, example, columns: null, confirmed: false, goneOn: false };
   }
   draw();
   if (!checked) return;
-  if (typedScale()) showVerdict();
-  else showScale();
+  if (typedNumbers()) showVerdict();
+  else showNumbers();
 }
 
 byId("input-form").addEventListener("submit", (event) => {
@@ -293,8 +290,8 @@ byId("input-form").addEventListener("submit", (event) => {
 });
 // A verdict must never stand next to marks that it wasn't worked out from.
 byId("marks").addEventListener("input", () => {
-  // An end of the scale that the example filled in must not stay for other marks.
-  for (const field of ENDS.map(byId)) {
+  // A number that the example filled in must not stay for other marks.
+  for (const field of FIELDS.map(byId)) {
     if (field.dataset.example) field.value = "";
     delete field.dataset.example;
   }
@@ -309,10 +306,10 @@ byId("example").addEventListener("click", async () => {
     return;
   }
   byId("marks").value = await response.text();
-  for (const [end, mark] of [["lowest", "1"], ["highest", "6"]]) {
-    byId(end).value = mark;
-    byId(end).dataset.example = "yes";
-  }
+  ["1", "6", "100"].forEach((given, i) => {
+    byId(FIELDS[i]).value = given;
+    byId(FIELDS[i]).dataset.example = "yes";
+  });
   checked = null; // the example starts afresh
   check(true);
 });
@@ -326,9 +323,13 @@ for (const role of ROLES) {
     draw();
   });
 }
-for (const end of ENDS) {
-  byId(end).addEventListener("change", () => {
-    delete byId(end).dataset.example; // the visitor's own figure now
+for (const id of FIELDS) {
+  // While a number is being typed, the verdict that was worked out with the old one is already gone.
+  byId(id).addEventListener("input", () => {
+    delete byId(id).dataset.example; // the visitor's own figure now
+    for (const part of ["verdict", "details", "ask-lines", "ask-table"]) byId(part).replaceChildren();
+  });
+  byId(id).addEventListener("change", () => {
     if (checked) checked.goneOn = false;
     draw();
   });
