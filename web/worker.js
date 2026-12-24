@@ -2,7 +2,9 @@
 import * as ort from "./vendor/ort.wasm.min.mjs";
 import { Tokenizer } from "./vendor/tokenizers.min.mjs";
 import { cleanText } from "./clean.js";
+import { countWords } from "./refuse.js";
 
+const CACHE = "marking-margin-model";  // every site of one GitHub account shares an address, so the name says whose
 let session, tokenizer, maxTokens;
 
 /** Fetch a file that must be there. */
@@ -30,6 +32,39 @@ async function download(url, signal) {
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
+const fingerprint = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+  (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/**
+ * The published model: from the browser's cache, else downloaded, checked and kept. A file that fails the check is not
+ * kept. A browser that refuses its cache (a private window can) downloads each time and still works.
+ */
+async function modelBytes(url, sha256, signal) {
+  if (!sha256) return download(url, signal);  // the speed and parity checks name a file of their own
+  const address = new URL(url, location.href).href;
+  let cache = null;
+  try {
+    cache = await caches.open(CACHE);
+    const kept = await cache.match(address);
+    if (kept) {
+      const bytes = new Uint8Array(await kept.arrayBuffer());
+      if (await fingerprint(bytes) === sha256) return bytes;
+      await cache.delete(address);
+    }
+  } catch {
+    // no cache, or a kept file that can't be read: download it
+  }
+  const bytes = await download(address, signal);
+  if (await fingerprint(bytes) !== sha256) throw new Error("the model file is not the published one");
+  try {
+    for (const old of await cache.keys()) await cache.delete(old);  // earlier models, before room is needed
+    await cache.put(address, new Response(bytes));
+  } catch {
+    // not kept: the next visit downloads it again
+  }
+  return bytes;
+}
+
 async function load(message) {
   const start = performance.now();
   ort.env.wasm.wasmPaths = new URL("vendor/", import.meta.url).href;
@@ -40,7 +75,7 @@ async function load(message) {
   const stop = new AbortController();
   const json = async (url) => (await get(url, stop.signal)).json();
   const [bytes, words, settings] = await Promise.all([
-    download(message.model, stop.signal),
+    modelBytes(message.model, message.sha256, stop.signal),
     json(folder + "tokenizer.json"),
     json(folder + "tokenizer_config.json"),
   ]).catch((error) => {
@@ -63,9 +98,11 @@ async function mark({ id, text }) {
     input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), shape),
     attention_mask: new ort.Tensor("int64", new BigInt64Array(ids.length).fill(1n), shape),
   });
+  // How far into the essay the model read, in words, for the note on an essay that was cut.
+  const wordsRead = countWords(tokenizer.decode(ids, { skip_special_tokens: true, clean_up_tokenization_spaces: false }));
   postMessage({
     type: "result", id, probs: Array.from(output.probs.data), language: Array.from(output.language.data),
-    tokens, cut, ms: performance.now() - start,
+    tokens, cut, wordsRead, ms: performance.now() - start,
   });
 }
 

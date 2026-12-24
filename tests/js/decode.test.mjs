@@ -46,3 +46,7 @@ test("a model's typed array is accepted, and an essay is not cut unless said", (
   assert.equal(decide(p, { ...settings, handover_line: 0.5 }).handOver, false);
   assert.equal(decide(p, { ...settings, handover_line: 0.5 }, true).handOver, true);
 });
+
+test("language scores that aren't numbers throw, as in Python", () => {
+  assert.throws(() => languageScores([0, NaN], [[0, 1], [0, 1]]), /not a number/);
+});

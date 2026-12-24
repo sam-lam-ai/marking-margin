@@ -46,7 +46,11 @@ export function decide(p, settings, cut = false) {
 
 /** Each score as a + b * raw, rounded to the nearest half step (ties go up) and kept within 1.0 to 5.0. */
 export function languageScores(raw, stretch) {
-  return stretch.map(([a, b], i) => Math.min(5, Math.max(1, Math.floor(2 * (a + b * raw[i]) + 0.5) / 2)));
+  return stretch.map(([a, b], i) => {
+    const score = a + b * raw[i];
+    if (!Number.isFinite(score)) throw new Error("the model's output is not a number");  // else it would show as a band
+    return Math.min(5, Math.max(1, Math.floor(2 * score + 0.5) / 2));
+  });
 }
 
 /** 0 to 3: the number of borders at or below the score. */

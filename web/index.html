@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Mark an essay · Marking Margin</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="mark.js"></script>
+</head>
+<body>
+  <header class="top" id="top"></header>
+  <main class="wrap">
+    <p id="old" class="error">If this line stays, your browser is too old for this page. <span lang="zh-Hant">如果一直看到這一行，代表瀏覽器太舊，未能顯示此頁。</span></p>
+    <h1 data-text="mark.title"></h1>
+    <p class="lead" data-text="mark.intro"></p>
+
+    <form id="mark-form">
+      <div id="example-row">
+        <p class="examples-title" data-text="mark.examples"></p>
+        <div class="examples" id="examples"></div>
+        <p class="note" data-text="mark.examples_note"></p>
+      </div>
+      <label for="essay" data-text="mark.box"></label>
+      <p class="on-device" id="on-device" data-text="copy.on_device"></p>
+      <!-- No spelling checker: some send what is typed to a server. -->
+      <textarea id="essay" rows="9" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-describedby="on-device"></textarea>
+      <div class="buttons">
+        <button type="submit" id="mark" data-text="mark.run" disabled></button>
+      </div>
+      <p class="note" id="download-note"></p>
+    </form>
+
+    <div id="status" hidden>
+      <p id="status-text" role="status"></p>
+      <progress id="bar"></progress>
+      <p class="note" id="status-numbers"></p>
+    </div>
+
+    <div id="result" aria-live="polite" data-stage=""></div>
+  </main>
+  <footer class="wrap foot" id="foot"></footer>
+</body>
+</html>

@@ -1,0 +1,48 @@
+{
+  "skills": {
+    "cohesion": [
+      {"en": "Ideas often sit side by side without clear links, so the order is hard to follow. Check whether each paragraph has one main point and whether the paragraphs follow a sensible sequence.", "zh": "意念往往各自並列，缺少清楚的聯繫，讀者不易跟上先後次序。可以看看每段是否只談一個重點，段落排列是否合理。"},
+      {"en": "There is usually some plan, but it leans on the same few linking words, such as “and” or “so”. Look for places where a clearer signpost would show how two ideas relate.", "zh": "文章大致有鋪排，但來來去去只用幾個連接詞，例如 and 和 so。可找出兩個意念關係不清的地方，加一句交代或換一個更貼切的連接詞。"},
+      {"en": "The argument is mostly easy to follow, with linking words and pronouns doing their job. Next, check the joins between paragraphs: does each one pick up where the last ended?", "zh": "整體脈絡容易跟隨，連接詞和代名詞大多用得恰當。下一步可看段落之間的銜接：每段開首有沒有承接上一段的意思？"},
+      {"en": "Ideas usually flow well, linked in several ways rather than by stock phrases alone. You could check whether any transition feels forced or repeats what is already clear.", "zh": "意念推進暢順，聯繫方式多樣，不單靠固定的轉接語。可留意有沒有過渡顯得勉強，或重複了本來已經清楚的意思。"}
+    ],
+    "syntax": [
+      {"en": "Sentences are often incomplete or run into one another, and word order can confuse. A good first step is to check that each sentence has a subject and a verb.", "zh": "句子常常殘缺，或一句接一句黏在一起，語序有時令人看不明白。第一步可檢查每句是否有主語和動詞，句號是否放對位置。"},
+      {"en": "Short, simple sentences tend to work, while longer ones often go wrong. Look at two or three long sentences to see how one clause is joined to another.", "zh": "短而簡單的句子大多站得住，較長的句子則常出毛病。可挑兩三個長句，看看分句之間如何連接。"},
+      {"en": "Simple and complex sentences both appear, with some slips in the harder ones. Check whether the openings vary, or whether most sentences start the same way.", "zh": "簡單句和複雜句都有運用，較難的句式偶有差錯。可看看起句方式有沒有變化，還是大部分句子都用同一種開頭。"},
+      {"en": "A range of sentence types is used with control and few errors. The next thing to look at is whether sentence length and shape help to stress the key points.", "zh": "能運用多種句式，掌握穩妥，錯誤很少。接下來可看句子的長短和結構有沒有幫助突出要點。"}
+    ],
+    "vocabulary": [
+      {"en": "A small set of everyday words comes round again and again, sometimes with the wrong meaning. Find the words that block understanding, starting with those about the topic.", "zh": "用詞局限於少數日常字眼，反覆出現，有時詞義用錯。可先找出妨礙理解的字詞，由與題目相關的入手。"},
+      {"en": "The words get the message across but stay general, like “good” or “things”. Pick a few of these and ask for a more exact choice.", "zh": "詞彙足以表達大意，但偏於籠統，例如常用 good、things。可圈出幾處，請學生換上更準確的字詞。"},
+      {"en": "There is enough range to discuss the topic clearly, though some less common words do not quite fit. Check those attempts, and praise the ones that work.", "zh": "詞彙量足以清楚討論題目，間中嘗試較深的字詞，但未必貼切。可逐一核對這些嘗試，用得好的值得讚許。"},
+      {"en": "Words are chosen with some precision, including terms that belong to the topic. Look for any ambitious choice that sounds impressive but changes the meaning.", "zh": "選詞頗為準確，亦能運用與題目相關的詞語。可留意有沒有聽來漂亮、實際上改變了意思的用字。"}
+    ],
+    "phraseology": [
+      {"en": "Much relies on memorised chunks and simple patterns, often slightly wrong. Look for common word pairs, such as “make a decision”, that have been put together incorrectly.", "zh": "多靠背熟的片語和簡單句型，而且常有偏差。可留意常見的詞語搭配有否用錯，例如應寫 make a decision。"},
+      {"en": "Some set phrases appear, but the same ones tend to return and not all are quite right. Choose one or two and show a more natural way to say them.", "zh": "能用上一些固定片語，但往往重複，亦未必完全正確。可挑一兩個例子，示範更自然的說法。"},
+      {"en": "Common expressions are used sensibly, with a few combinations that sound unnatural in English. Reading the awkward ones aloud may help the student to hear them.", "zh": "常用表達大致得體，個別搭配在英文裏聽來不自然。請學生把彆扭的句子朗讀出來，或有助自己察覺。"},
+      {"en": "A variety of natural phrases helps to express ideas precisely. It is worth checking whether any expression is too informal for an argument written for school.", "zh": "能靈活運用多種地道片語，令意思表達得更細緻。可看看有沒有說法過於口語，不宜寫入學校的議論文。"}
+    ],
+    "grammar": [
+      {"en": "Basic errors appear throughout, for example in verb forms or plurals, and can hide the meaning. Choose one frequent pattern to work on rather than marking everything.", "zh": "基本錯誤遍佈全文，例如動詞形式或單複數，有時令意思難明。與其逐一圈改，不如先集中處理一種最常見的錯誤。"},
+      {"en": "Errors in tense, agreement or articles are frequent, though the meaning usually survives. See which mistake recurs most and whether the student can correct it unaided.", "zh": "時態、主謂一致或冠詞的錯誤頗多，但意思大致仍可明白。可找出重複最多的一類，看看學生能否自行改正。"},
+      {"en": "Everyday grammar is mostly correct, with slips in less familiar structures. Look at conditionals, passives and reported speech to see where control starts to weaken.", "zh": "日常文法大致正確，較少用的結構才出現差錯。可查看條件句、被動語態和間接引述，了解掌握到哪裏開始不穩。"},
+      {"en": "Grammar is well controlled and errors rarely matter. You could check whether the few that remain are careless slips or a rule not yet learned.", "zh": "文法掌握良好，僅有的錯誤亦甚少影響理解。可判斷餘下的是一時大意，還是某條規則尚未學會。"}
+    ],
+    "conventions": [
+      {"en": "Spelling, capital letters and punctuation go wrong so often that reading slows down. Start with full stops and capitals, which make the biggest difference to a reader.", "zh": "拼寫、大寫和標點的錯誤多得令人讀得吃力。可先從句號和大寫字母着手，這兩項對讀者影響最大。"},
+      {"en": "Frequent spelling and punctuation mistakes distract the reader. Watch for words that sound alike, such as “their” and “there”, and for missing commas or apostrophes.", "zh": "拼寫和標點錯誤不少，令讀者分心。可留意讀音相近的字（例如 their 和 there），以及遺漏的逗號和撇號。"},
+      {"en": "Some spelling and punctuation mistakes show, but they rarely get in the way. Is the work reread before it is handed in? A proofreading habit would catch most.", "zh": "部分地方有拼寫或標點錯誤，但甚少妨礙閱讀。值得了解學生交卷前有沒有重讀一遍，養成校對習慣便可改正大部分。"},
+      {"en": "Spelling, capitals and punctuation are generally reliable and help the reader along. Only small details, such as commas in long sentences, are likely to need a second look.", "zh": "拼寫、大寫和標點大致可靠，有助讀者理解。可能只需再看細節，例如長句裏逗號的位置。"}
+    ]
+  },
+  "marks": {
+    "1": {"en": "Very little mastery under a US rubric for grades 6 to 10: usually no clear viewpoint, little or no support, and errors that keep getting in the way of meaning.", "zh": "按美國 6 至 10 年級的評分準則，屬掌握極弱：通常沒有清晰立場，欠缺支持論點的例子，錯誤亦一再妨礙理解。"},
+    "2": {"en": "Little mastery under a US rubric for grades 6 to 10: the viewpoint is often vague, evidence is thin or unsuitable, and weak organisation or language can blur the meaning.", "zh": "按美國 6 至 10 年級的評分準則，屬掌握有限：立場往往含糊，論據薄弱或不切題，組織或語言上的毛病令意思模糊。"},
+    "3": {"en": "Developing mastery under a US rubric for grades 6 to 10: there is a viewpoint, but support, organisation or language is uneven, and errors tend to pile up.", "zh": "按美國 6 至 10 年級的評分準則，屬發展中：有自己的立場，但論據、組織或語言表現參差，錯誤容易累積。"},
+    "4": {"en": "Adequate mastery under a US rubric for grades 6 to 10: a clear viewpoint with reasonable evidence, generally organised, with some lapses and errors along the way.", "zh": "按美國 6 至 10 年級的評分準則，屬達到要求：立場清楚，論據尚算充分，組織大致分明，但仍有疏漏和錯誤。"},
+    "5": {"en": "Reasonably consistent mastery under a US rubric for grades 6 to 10: a well-developed argument with suitable evidence, good organisation and varied language, with occasional errors.", "zh": "按美國 6 至 10 年級的評分準則，屬掌握良好：論點發展充分，論據恰當，組織完整，語言有變化，只偶有錯誤。"},
+    "6": {"en": "Clear and consistent mastery under a US rubric for grades 6 to 10: an insightful, well-supported argument, focused organisation and skilful, varied language with very few errors.", "zh": "按美國 6 至 10 年級的評分準則，屬掌握出色：見解深入，論據有力，結構緊扣主題，語言純熟多變，錯誤極少。"}
+  }
+}
