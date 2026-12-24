@@ -22,10 +22,10 @@ def stand_in_results(folder):
 def fake_build(tmp_path, monkeypatch, out_dir):
     """Build from small stand-ins, so the test needs neither node_modules nor a model."""
     web, node, tokenizer = tmp_path / "web", tmp_path / "node_modules", tmp_path / "tokenizer"
-    for path in [web / "page.html", *(node / name for name in build_site.LIBRARIES),
+    for path in [web / "page.html", *(web / name for name in ("quoted.json", "strings.json")), *(node / name for name in build_site.LIBRARIES),
                  *(tokenizer / name for name in build_site.TOKENIZER_FILES), tmp_path / "new.onnx"]:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x", encoding="utf-8")
+        path.write_text("{}" if path.parent == web and path.suffix == ".json" else "x", encoding="utf-8")
     monkeypatch.setattr(build_site, "WEB", web)
     monkeypatch.setattr(build_site, "NODE", node)
     monkeypatch.setattr(build_site, "SITE", tmp_path / "site")
@@ -38,7 +38,7 @@ def fake_build(tmp_path, monkeypatch, out_dir):
 def test_site_holds_nothing_from_an_earlier_build(tmp_path, monkeypatch):
     fake_build(tmp_path, monkeypatch, tmp_path / "site")
     found = sorted(path.name for path in (tmp_path / "site").iterdir())
-    assert found == ["new.onnx", "page.html", "results", "tokenizer", "vendor"]
+    assert found == ["new.onnx", "page.html", "quoted.json", "results", "strings.json", "tokenizer", "vendor"]
 
 
 def test_no_other_folder_is_emptied(tmp_path, monkeypatch):
@@ -59,15 +59,16 @@ def test_the_model_in_the_settings_goes_under_its_published_name(tmp_path, monke
 
 def test_without_a_model_the_pages_and_the_results_are_still_built(tmp_path, monkeypatch):
     web, results = tmp_path / "web", stand_in_results(tmp_path / "results")
-    for path in (web / "check.html", results / "README.md"):
+    for path in (web / "check.html", web / "quoted.json", web / "strings.json", results / "README.md"):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x", encoding="utf-8")
+        path.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(build_site, "WEB", web)
     monkeypatch.setattr(build_site, "RESULTS", results)
     monkeypatch.setattr(build_site, "NODE", tmp_path / "no_node_modules")
     build_site.build(tmp_path / "out")
     found = sorted(path.relative_to(tmp_path / "out").as_posix() for path in (tmp_path / "out").rglob("*"))
-    assert found == ["check.html", "results", *sorted(f"results/{name}.json" for name in build_site.NEEDED_RESULTS)]
+    assert found == ["check.html", "quoted.json", "results",
+                     *sorted(f"results/{name}.json" for name in build_site.NEEDED_RESULTS), "strings.json"]
 
 
 def test_a_model_needs_its_tokenizer(tmp_path):
@@ -75,14 +76,17 @@ def test_a_model_needs_its_tokenizer(tmp_path):
         build_site.build(tmp_path / "out", tmp_path / "new.onnx")
 
 
-@pytest.mark.parametrize("fault", ["a result", "a broken result", "a library", "the tokenizer", "the model"])
+@pytest.mark.parametrize("fault", ["a result", "a broken result", "a library", "the tokenizer", "the model",
+                                   "the quoted figures", "the texts", "broken texts"])
 def test_a_missing_input_stops_the_build_before_the_old_site_is_emptied(tmp_path, monkeypatch, fault):
     fake_build(tmp_path, monkeypatch, tmp_path / "site")
     broken = {"a result": tmp_path / "stand_in_results" / "targets.json",
               "a broken result": tmp_path / "stand_in_results" / "targets.json",
               "a library": tmp_path / "node_modules" / build_site.LIBRARIES[0],
-              "the tokenizer": tmp_path / "tokenizer" / "tokenizer.json", "the model": tmp_path / "new.onnx"}[fault]
-    if fault == "a broken result":
+              "the tokenizer": tmp_path / "tokenizer" / "tokenizer.json", "the model": tmp_path / "new.onnx",
+              "the quoted figures": tmp_path / "web" / "quoted.json", "the texts": tmp_path / "web" / "strings.json",
+              "broken texts": tmp_path / "web" / "strings.json"}[fault]
+    if fault.startswith(("a broken", "broken")):
         broken.write_text("{", encoding="utf-8")
     else:
         broken.unlink()
@@ -92,10 +96,18 @@ def test_a_missing_input_stops_the_build_before_the_old_site_is_emptied(tmp_path
     assert (tmp_path / "site" / "kept.txt").exists()
 
 
+@pytest.mark.parametrize("option", ["--model", "--tokenizer"])
+def test_one_of_model_and_tokenizer_alone_ends_with_a_sentence(tmp_path, monkeypatch, option):
+    monkeypatch.setattr(build_site, "SITE", tmp_path / "site")
+    with pytest.raises(SystemExit, match="The site was not built: give --model and --tokenizer together"):
+        build_site.main([option, str(tmp_path / "x")])
+    assert not (tmp_path / "site").exists()
+
+
 @pytest.mark.parametrize("wrong", ["model", "tokenizer", None])
 def test_a_model_or_tokenizer_that_is_not_the_published_one_stops_the_build(tmp_path, monkeypatch, wrong):
     web, checksums = tmp_path / "web", tmp_path / "checksums.json"
-    web.mkdir()
+    web.mkdir()  # fake_build adds the other files that a build needs
     digest = hashlib.sha256(b"x").hexdigest()  # fake_build writes "x" into every file
     other = hashlib.sha256(b"y").hexdigest()
     model = {"file": "marker-2d711642.onnx", "sha256": other if wrong == "model" else digest}
@@ -141,10 +153,10 @@ def test_every_page_carries_the_content_policy(site):
 
 def test_no_page_or_script_holds_an_outside_address_except_the_credits(site):
     """The one other address is the name of the SVG language, which is never fetched."""
-    allowed = {"trust.js": {address for address in re.findall(r'"(https://(?:github\.com|huggingface\.co)/[^"]+)"',
+    allowed = {"trust.js": {address for address in re.findall(r'"(https://(?:github\.com|huggingface\.co|creativecommons\.org)/[^"]+)"',
                                                               (SOURCE_WEB / "trust.js").read_text(encoding="utf-8"))},
                "charts.js": {"http://www.w3.org/2000/svg"}}
-    assert len(allowed["trust.js"]) == 5
+    assert len(allowed["trust.js"]) == 6
     for path in [*site.glob("*.html"), *site.glob("*.js"), *site.glob("*.css"), site / "strings.json"]:
         found = set(re.findall(r"(?:https?:)?//[\w.-]+\.\w+[^\s\"'`)<]*", path.read_text(encoding="utf-8")))
         assert found - allowed.get(path.name, set()) == set(), path.name

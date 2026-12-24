@@ -6,5 +6,15 @@
     "test_essays": 7421,
     "source": "arXiv 2509.10417, Table 2",
     "url": "https://arxiv.org/abs/2509.10417"
+  },
+  "competition_winner": {
+    "qwk": 0.841,
+    "year": 2024,
+    "share_of_test_essays": 0.7,
+    "source": "Kaggle, Automated Essay Scoring 2.0, private leaderboard",
+    "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/leaderboard"
+  },
+  "rater_agreement": {
+    "url": "https://zenodo.org/records/14781349"
   }
 }

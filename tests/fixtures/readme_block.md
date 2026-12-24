@@ -1,4 +1,4 @@
-The test files were opened once, on 23 December 2026. The marker met 8 of the 9 targets that were set before training began. Agreement is quadratic weighted kappa: 1 is perfect, 0 is chance. Brackets are 95% intervals.
+The test was run once, on 23 December 2026. The marker met 8 of the 9 targets that were set before training began. Agreement is quadratic weighted kappa: 1 is perfect, 0 is chance. Brackets are 95% intervals.
 
 | # | Target | Bar | Result | |
 |---|---|---|---|---|
@@ -12,14 +12,15 @@ The test files were opened once, on 23 December 2026. The marker met 8 of the 9 
 | 7a | Agreement of the browser file minus the full model | within 0.01 | -0.0002 (-0.002 to 0.001) | met |
 | 7b | Time to mark a 400-word essay in Chrome | 5.0 s or less | 1.0 s | met |
 
-Targets 1 and 3 count all essays together. A plain mean of the five topics would be 0.76 and 0.69. This was written down before the run.
+Targets 1 and 3 count all essays together. As plain means of the five topics they would be 0.76 and 0.69, both below their bars. This was written down before the run.
 
 | Compared with | Essays | Theirs | This marker |
 |---|---|---|---|
 | Counting words alone, new topics | 7,411 | 0.73 | 0.77 |
-| An 8-billion-parameter model with the marking guide, new topics | 600 | 0.63 | 0.74 |
+| Qwen3-VL 8B with the marking guide and six marked examples, new topics | 600 | 0.63 | 0.74 |
 | Published models of 110 million parameters or more, topics trained on (arXiv 2509.10417, Table 2) | 7,421; here 7,411 | 0.784 to 0.798 | 0.813 |
+| Winners of the 2024 Kaggle competition, topics trained on (private leaderboard) | about 70% of the 7,421 | 0.841 | 0.813 |
 
-The paper does not say how its overall figure is worked out, so the last line is not a like-for-like comparison.
+The paper does not say how its overall figure is worked out, so its line is not a like-for-like comparison.
 
 On exam essays by high-school students in Beijing, with 200 essays marked by teachers first, this marker reached 0.64 and counting words alone 0.66.

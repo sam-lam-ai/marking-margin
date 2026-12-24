@@ -22,7 +22,7 @@ TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")
 CHECKSUMS = ROOT / "data" / "checksums.json"
 # The results files that the pages read.
 NEEDED_RESULTS = ("targets", "new_topics", "overall", "comparison", "fairness", "language", "school", "bad_inputs",
-                  "browser_speed", "verdict_sim", "final.lock")
+                  "joined_essays", "browser_speed", "verdict_sim", "final.lock")
 
 
 def _sha256(path: Path) -> str:
@@ -42,14 +42,15 @@ def _published_name(model_path: Path) -> str:
 
 def _check_inputs(model_path: Path | None, tokenizer_dir: Path | None) -> None:
     """Stop, naming the file, before anything is emptied: a half-built site must never be published."""
-    needed = [RESULTS / f"{name}.json" for name in NEEDED_RESULTS]
+    data = [*(RESULTS / f"{name}.json" for name in NEEDED_RESULTS), WEB / "quoted.json", WEB / "strings.json"]
+    needed = list(data)
     if model_path is not None:
         needed += [model_path, *(tokenizer_dir / name for name in TOKENIZER_FILES),
                    *(NODE / library for library in LIBRARIES)]
     for path in needed:
         if not path.is_file():
             raise SystemExit(f"The site was not built: {path.name} is missing ({path}).")
-    for path in needed[:len(NEEDED_RESULTS)]:
+    for path in data:
         try:
             json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
@@ -97,7 +98,9 @@ def main(arguments: list[str] | None = None) -> None:
     parser.add_argument("--model", type=Path, help="the .onnx file")
     parser.add_argument("--tokenizer", type=Path, help="the folder that holds tokenizer.json")
     args = parser.parse_args(arguments)
-    if args.model and args.tokenizer:
+    if (args.model is None) != (args.tokenizer is None):
+        raise SystemExit("The site was not built: give --model and --tokenizer together, or neither.")
+    if args.model:
         _check_inputs(args.model, args.tokenizer)
         _check_published(args.model, args.tokenizer)
     build(SITE, args.model, args.tokenizer)

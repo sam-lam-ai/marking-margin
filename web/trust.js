@@ -4,7 +4,7 @@ import { el, fill, startPage } from "./app.js";
 import { draw as svg, forestChart, lineChart, show } from "./charts.js";
 
 const FILES = ["targets", "new_topics", "overall", "comparison", "fairness", "language", "school", "bad_inputs",
-  "browser_speed", "final.lock"];
+  "joined_essays", "browser_speed", "final.lock"];
 const AT_MOST = ["5", "7a", "7b"];  // the targets whose bar is an upper limit; as eval/report.py
 const ORDER = ["3", "4", "6a", "6b", "1", "5", "2", "7a", "7b"];  // new topics first
 const SECTIONS = ["targets", "new", "known", "compare", "sure", "groups", "skills", "chinese", "bad", "limits", "credits"];
@@ -30,6 +30,7 @@ const CREDITS = [
   ["cr.csee", "https://huggingface.co/datasets/Xiaochr/Chinese-Student-English-Essay"],
   ["cr.ettin", "https://huggingface.co/jhu-clsp/ettin-encoder-68m"],
 ];
+const CC_BY = "https://creativecommons.org/licenses/by/4.0/";  // asked for by the three sets under this licence
 const LIMITS = ["us", "beijing", "schools", "raters", "trained", "public", "right"];
 
 let found;  // the results, or null if they couldn't be loaded
@@ -49,6 +50,11 @@ const link = (href, text) => el("a", { href }, text);
 const target = (id) => found.targets.find((row) => row.id === id);
 const topicName = (topic) => t(`topic.${TOPICS[topic]}`);
 const groupKey = (row) => GROUPS[row.group][row.value];
+/** The groups of the site's model that are large enough to judge, and those of them beyond the limit. */
+function groupsJudged(limit) {
+  const judged = found.fairness.overall.site_model.filter((one) => !one.too_small);
+  return { judged, over: judged.filter((one) => Math.abs(one.smd) > limit) };
+}
 /** A difference next to the limit on it: never written so that a breach looks like none. */
 const difference = (value, limit) => show(value, 2, { bar: limit, met: Math.abs(value) <= limit, atMost: true });
 
@@ -100,7 +106,6 @@ function written(row) {
 /** The five topics' figures beside a total, those below the bar marked, and what a plain mean of them would say. */
 function byTopic(topics, pick, bar, text) {
   const values = Object.entries(topics).map(([name, one]) => [name, pick(one)]);
-  const under = values.filter(([, value]) => value < bar);
   const mean = values.reduce((sum, [, value]) => sum + value, 0) / values.length;
   return [
     el("p", { class: "sub" }, t("tg.by_topic")),
@@ -108,13 +113,13 @@ function byTopic(topics, pick, bar, text) {
       el("span", {}, topicName(name)),
       el("span", {}, `${text(value)}${value < bar ? ` ${t("tg.under", { bar: text(bar) })}` : ""}`),
     ]))),
-    para(mean < bar ? t("tg.mean_below", { mean: text(mean) }) : t("tg.topics_under", { n: under.length }), "note"),
+    ...(mean < bar ? [para(t("tg.mean_below", { mean: text(mean) }), "note")] : []),
   ];
 }
 
 /** What a target measured, the sentence for a teacher, and anything that stands beside it. */
 function about(row) {
-  const { overall, new_topics: fresh, comparison, fairness, browser_speed: speed } = found;
+  const { overall, new_topics: fresh, comparison, browser_speed: speed } = found;
   const marks = (one) => ({ same: percent(one.same), within: percent(one.within_one) });
   const held = (value) => `${show(value * 100, 0, { bar: target("6a").bar * 100, met: value >= target("6a").bar })}%`;
   const id = row.id;
@@ -131,14 +136,20 @@ function about(row) {
       byTopic(fresh.by_topic, (one) => one.qwk.value, row.bar,
         (value) => show(value, 2, { bar: row.bar, met: value >= row.bar }))];
   }
-  if (id === "4") return [t("tg.measure_4", { n: comparison.essays }), t("tg.mean_4"), []];
+  if (id === "4") {
+    const same = comparison.on_the_same_essays;
+    return [t("tg.measure_4", { n: comparison.essays }), t("tg.mean_4", {
+      words: agreement(same.word_count_new_topics.value), theirs: agreement(same[comparison.better].value),
+    }), []];
+  }
   if (id === "5") {
-    const judged = fairness.overall.site_model.filter((one) => !one.too_small);
-    const over = judged.filter((one) => Math.abs(one.smd) > row.bar);
+    const { judged, over } = groupsJudged(row.bar);
+    const smd = (key) => difference(judged.find((one) => groupKey(one) === key).smd, row.bar);
     const [group, value] = row.of.split(": ");
     return [t("tg.measure_5", { group: t(`grp.long_${GROUPS[group][value]}`) }), t("tg.mean_5", {
       over: over.length, judged: judged.length, limit: show(row.bar, 2),
       names: list(over.map((one) => t(`grp.long_${groupKey(one)}`))), overall: difference(overall.smd.value, row.bar),
+      learners: smd("el_yes"), disability: smd("dis_yes"),
     }), []];
   }
   if (id === "6a") {
@@ -180,6 +191,8 @@ function opening() {
     { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" })
     .replace(/(\d+)(?=[年月日])/g, "$1 ").replace(/([年月])(?=\d)/g, "$1 ");
   const fresh = target("3");
+  const each = Object.values(found.new_topics.by_topic).map((one) => one.qwk.value);
+  const { judged, over } = groupsJudged(target("5").bar);
   return [
     para(t("tr.summary", { met: rows.filter((row) => row.met).length, all: rows.length }), "headline"),
     ...rows.filter((row) => !row.met).map((row) => {
@@ -187,7 +200,13 @@ function opening() {
       return para(t("tr.missed", { id: row.id, name: t(`tg.name_${row.id}`), value: shown.value, bar: shown.bar }),
         "headline missed");
     }),
-    para(t("tr.new_counts", { value: agreement(fresh.value), words: agreement(fresh.word_count) })),
+    // What the miss means: not in red, so that the page doesn't shout.
+    ...(target("5").met ? [] : [para(t("tr.missed_groups", { over: over.length, judged: judged.length }), "missed-groups")]),
+    para(t("tr.new_counts", {
+      value: agreement(fresh.value), low: agreement(Math.min(...each)), high: agreement(Math.max(...each)),
+      words: agreement(fresh.word_count),
+    }), "new-counts"),
+    para(t("lim.schools"), "schools"),
     para(t("tr.qwk"), "note"),
     para(t("tr.date", { date }), "note"),
     el("nav", { class: "contents", "aria-label": t("tr.contents") },
@@ -196,7 +215,10 @@ function opening() {
 }
 
 const sections = {
-  targets: () => [el("ul", { class: "targets" }, ORDER.map((id) => targetCard(target(id))))],
+  targets: () => [
+    para(t("tg.order"), "note"),
+    el("ul", { class: "targets" }, ORDER.map((id) => targetCard(target(id)))),
+  ],
 
   new() {
     const fresh = found.new_topics;
@@ -208,27 +230,29 @@ const sections = {
         smd: agreement(fresh.smd.value), first: topicName(first[0]), a: agreement(first[1].smd.value),
         second: topicName(second[0]), b: agreement(second[1].smd.value),
       })),
-      table([t("new.topic"), t("new.agreement"), t("new.difference"), t("new.same")], topics.map(([name, one]) =>
-        [topicName(name), agreement(one.qwk.value), agreement(one.smd.value), percent(one.same)])),
+      table([t("new.topic"), t("new.difference"), t("new.same")], topics.map(([name, one]) =>
+        [topicName(name), agreement(one.smd.value), percent(one.same)])),
       para(t("new.advice")),
     ];
   },
 
   known() {
     const { overall, quoted } = found;
-    const published = quoted.published_larger_models;
-    const fifths = overall.by_length;
+    const { published_larger_models: published, competition_winner: winner } = quoted;
+    const gaps = (fifths) => [fifths[0], fifths[fifths.length - 1]].map((fifth) => agreement(fifth.average_error));
+    const [short, long] = gaps(overall.by_length);
+    const [shortNew, longNew] = gaps(found.new_topics.by_length);
+    const millions = published.parameters_millions_at_least;
     return [
-      para(t("known.figures", {
-        n: count(overall.n), qwk: figure(overall.qwk), same: percent(overall.same), within: percent(overall.within_one),
-      })),
       para(t("known.published", {
-        params: published.parameters_millions_at_least, low: published.qwk_low, high: published.qwk_high,
+        // Chinese counts in hundreds of millions.
+        params: language === "zh" ? millions / 100 : millions, low: published.qwk_low, high: published.qwk_high,
         test: count(published.test_essays), source: published.source, ours: show(overall.qwk.value, 3), n: count(overall.n),
       })),
-      para(t("known.length", {
-        short: agreement(fifths[0].average_error), long: agreement(fifths[fifths.length - 1].average_error),
+      para(t("known.winner", {
+        year: winner.year, qwk: winner.qwk, share: percent(winner.share_of_test_essays), source: winner.source,
       })),
+      para(t("known.length", { short, long, short_new: shortNew, long_new: longNew })),
       para(t("known.teacher")),
     ];
   },
@@ -248,6 +272,7 @@ const sections = {
         ours: agreement(found.new_topics.qwk.value), some: comparison.essays, diff: figure(gain),
       })),
       para(t("cmp.raters", { older: comparison.quoted_raters.older, newer: comparison.quoted_raters.newer }), "note"),
+      el("p", { class: "note" }, [link(found.quoted.rater_agreement.url, t("cmp.raters_source"))]),
     ];
   },
 
@@ -255,8 +280,6 @@ const sections = {
     const fresh = found.new_topics;
     const curve = fresh.handover_curve;
     const lowest = curve.reduce((low, point) => (point.qwk < low.qwk ? point : low));
-    const [worst, held] = Object.entries(fresh.by_topic).map(([name, one]) => [name, one.ranges_held])
-      .reduce((low, one) => (one[1] < low[1] ? one : low));
     const values = curve.map((point) => point.same);
     const domain = [Math.floor(Math.min(...values) * 20) / 20, Math.ceil(Math.max(...values) * 20) / 20];
     const ticks = Array.from({ length: Math.round((domain[1] - domain[0]) * 20) + 1 }, (_, i) => domain[0] + i / 20);
@@ -271,10 +294,6 @@ const sections = {
           agreement(point.qwk)])),
       para(t("sure.live", { live: percent(fresh.share_below_live_line) })),
       para(t("sure.qwk", { share: percent(lowest.share), low: agreement(lowest.qwk), all: agreement(curve[0].qwk) })),
-      para(t("sure.range", {
-        width: show(fresh.range_width, 1), held: percent(fresh.ranges_held.value), worst: percent(held),
-        topic: topicName(worst),
-      })),
       para(t("sure.teacher")),
     ];
   },
@@ -282,7 +301,7 @@ const sections = {
   groups() {
     const { site_model: rows, new_topic_marks: onNew } = found.fairness.overall;
     const limit = target("5").bar;
-    const judged = rows.filter((row) => !row.too_small);
+    const { judged } = groupsJudged(limit);
     const small = rows.filter((row) => row.too_small);
     const text = (value) => difference(value, limit);
     const categories = Object.keys(GROUPS).filter((category) => judged.some((row) => row.group === category));
@@ -295,20 +314,24 @@ const sections = {
         }))]),
     });
     const named = (row) => t(`grp.long_${groupKey(row)}`);
-    const learners = judged.find((row) => row.group === "english_learner" && row.value === "Yes");
-    const withOne = onNew.find((row) => groupKey(row) === "dis_yes");
-    const without = onNew.find((row) => groupKey(row) === "dis_no");
+    const smd = (key) => text(judged.find((row) => groupKey(row) === key).smd);
+    const handed = (key) => percent(onNew.find((row) => groupKey(row) === key).handed_over);
+    const lowNew = onNew.filter((row) => !row.too_small).map((row) => row.smd);
+    const inOrder = categories.flatMap((category) => judged.filter((row) => row.group === category));  // as the chart
     return [
       para(t("grp.intro", { limit: show(limit, 2) })),
       chart(t("grp.chart"), tree, "", [t("grp.group"), t("grp.essays"), t("grp.difference"), t("grp.agreement")],
-        judged.map((row) => [named(row), count(row.n), bracketed(text(row.smd), interval(row.smd_low, row.smd_high, text)),
+        inOrder.map((row) => [named(row), count(row.n), bracketed(text(row.smd), interval(row.smd_low, row.smd_high, text)),
           agreement(row.qwk)])),
-      para(t(Math.abs(learners.smd) <= limit ? "grp.learners_inside" : "grp.learners_outside", { value: text(learners.smd) })),
+      para(t("grp.lower", { a: smd("el_yes"), b: smd("el_no"), c: smd("dis_yes"), d: smd("dis_no") })),
       para(t("grp.small", { list: list(small.map((row) => t("grp.count", { name: named(row), n: row.n }))) })),
-      para(t("grp.new_handed", { a: percent(withOne.handed_over), b: percent(without.handed_over) })),
+      para(t("grp.new_handed", { a: handed("dis_yes"), b: handed("dis_no"), c: handed("el_yes"), d: handed("el_no") })),
       el("details", { class: "numbers" }, [
         el("summary", {}, t("grp.new_title")),
-        para(t("grp.new_note"), "note"),
+        para(t("grp.new_note", {
+          judged: lowNew.length, limit: show(limit, 2),
+          least: agreement(Math.max(...lowNew)), most: agreement(Math.min(...lowNew)),
+        }), "note"),
         table([t("grp.group"), t("grp.essays"), t("grp.held"), t("grp.handed")], onNew.filter((row) => !row.too_small)
           .map((row) => [named(row), count(row.n), percent(row.ranges_held), percent(row.handed_over)])),
       ]),
@@ -318,16 +341,16 @@ const sections = {
   skills() {
     const { skills, counts } = found.language;
     const limit = target("5").bar;
-    const beyond = Object.entries(found.fairness.language).flatMap(([skill, rows]) => rows
-      .filter((row) => !row.too_small && Math.abs(row.smd) > limit)
-      .map((row) => t("sk.item", {
-        skill: t(`skill.${skill}`), group: t(`grp.long_${groupKey(row)}`), value: difference(row.smd, limit),
-      })));
+    const results = Object.entries(found.fairness.language).flatMap(([skill, rows]) => rows
+      .filter((row) => !row.too_small).map((row) => ({ ...row, skill })));
+    const beyond = results.filter((row) => Math.abs(row.smd) > limit).map((row) => t("sk.item", {
+      skill: t(`skill.${row.skill}`), group: t(`grp.long_${groupKey(row)}`), value: difference(row.smd, limit),
+    }));
     return [
       para(t("sk.intro", { n: count(counts.with_two_ratings) })),
       table([t("sk.skill"), t("sk.model"), t("sk.raters"), t("sk.margin")], Object.entries(skills).map(([name, one]) =>
         [t(`skill.${name}`), agreement(one.with_single_raters.value), agreement(one.raters.value), figure(one.margin)])),
-      ...(beyond.length ? [para(t("sk.groups", { n: beyond.length, limit: show(limit, 2) })),
+      ...(beyond.length ? [para(t("sk.groups", { n: beyond.length, all: results.length, limit: show(limit, 2) })),
         el("ul", {}, beyond.map((item) => el("li", {}, item)))] : []),
       para(t("sk.teacher")),
     ];
@@ -362,7 +385,7 @@ const sections = {
           show(row.range_half_width, 1)])),
       para(t("cn.finding", {
         ours_a: agreement(a.qwk), words_a: agreement(a.words_qwk), ours_b: agreement(b.qwk),
-        words_b: agreement(b.words_qwk), n: most,
+        words_b: agreement(b.words_qwk), n: most, a: a.topic, b: b.topic,
       })),
       para(t("cn.rank", { one: agreement(rank["1"].value), two: agreement(rank["2"].value) })),
       para(t("cn.ranges", {
@@ -378,6 +401,7 @@ const sections = {
     const kinds = bad.kinds_with_a_plain_mark.map((kind) =>
       t("bad.kind_count", { kind: t(`bad.kind_${kind}`), n: bad.kinds[kind].plain_mark }));
     const [known, learners, chinese] = [found.overall, found.language, found.school].map((one) => one.counts);
+    const joined = found.joined_essays;
     return [
       para(t("bad.intro", { n: bad.texts, refused: bad.refused, handed: bad.handed_over, plain: bad.plain_mark })),
       para(t("bad.plain", { list: list(kinds) })),
@@ -388,6 +412,7 @@ const sections = {
         a: count(known.would_be_refused), an: count(known.scored), b: count(learners.would_be_refused),
         bn: count(learners.scored), c: count(chinese.would_be_refused), cn: count(chinese.scored),
       })),
+      para(t("bad.length", { compared: joined.higher + joined.same + joined.lower, higher: joined.higher })),
       para(t("bad.teacher")),
     ];
   },
@@ -396,6 +421,7 @@ const sections = {
 
   credits: () => [
     el("ul", {}, CREDITS.map(([key, href]) => el("li", {}, [link(href, t(key))]))),
+    el("p", {}, [link(CC_BY, t("cr.ccby"))]),
     para(t("cr.files"), "note"),
   ],
 };

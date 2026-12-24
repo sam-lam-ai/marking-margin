@@ -57,7 +57,7 @@ def test_the_chinese_is_written_chinese():
 
 def test_no_colloquial_words():
     found = [key for key, text in ZH.items() if any(word in text for word in COLLOQUIAL_WORDS)]
-    assert [key for key in found if key != "bad.real"] == []  # a text of the results page, still to be reworded
+    assert found == []
 
 
 def test_the_length_of_the_timed_essay_is_the_one_the_page_names():

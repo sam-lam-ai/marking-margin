@@ -48,7 +48,7 @@ test("a group chart draws the limits and marks the groups beyond them", () => {
       { label: "B", value: -0.15, low: -0.2, high: -0.1, over: true }],
   });
   const zero = Number(find(chart, "zero")[0].attrs.x1);
-  const [left, right] = find(chart, "limit").map((line) => Number(line.attrs.x1)).sort((a, b) => a - b);
+  const [left, right] = [...new Set(find(chart, "limit").map((line) => Number(line.attrs.x1)))].sort((a, b) => a - b);
   close(zero - left, right - zero);
   const perUnit = (right - zero) / 0.1;
   const [a, b] = find(chart, "point");
@@ -61,7 +61,13 @@ test("a group chart draws the limits and marks the groups beyond them", () => {
   assert.ok(left > zero - 0.2 * perUnit && Number(second.attrs.x1) >= 0, "the widest interval is inside");
   assert.equal(a.tag, "circle");
   assert.equal(b.tag, "path");                   // over the limit: another shape
-  assert.ok(find(chart, "value")[1].children[0].includes("over"));
+  // The figure comes first and the limit that it breaks is named, so that neither passes for the other.
+  assert.equal(find(chart, "value")[1].children[0], "-0.15 ✕ over 0.10");
+  // The lines of zero and the limits stand beside the intervals, never across the line that holds a group's name.
+  const names = find(chart, "name").map((name) => Number(name.attrs.y));
+  for (const line of [...find(chart, "limit"), ...find(chart, "zero")]) {
+    for (const y of names) assert.ok(Number(line.attrs.y1) >= y + 3 || Number(line.attrs.y2) <= y - 10, `across ${y}`);
+  }
 });
 
 test("a figure never looks as if it meets a bar that it misses", () => {

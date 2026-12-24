@@ -69,7 +69,8 @@ export function lineChart({ labels, series, domain, ticks, format, xTitle }) {
 
 /**
  * One row for each group: its difference with the interval, the two limits and zero. rows: {header} or
- * {label, value, low, high, over}. A group beyond a limit gets a diamond and the word given as `over`.
+ * {label, value, low, high, over}. A group beyond a limit gets a diamond, and after its figure the word given as `over`
+ * and the limit.
  */
 export function forestChart({ rows, limit, format, over }) {
   const widest = Math.max(limit, ...rows.filter((row) => !row.header).flatMap((row) => [-row.low, row.high]));
@@ -77,6 +78,7 @@ export function forestChart({ rows, limit, format, over }) {
   const x = scale([-end, end], [24, WIDTH - 24]);
   const parts = [];
   let y = 0;
+  const limits = [["zero", 0], ["limit", -limit], ["limit", limit]];
   for (const row of rows) {
     if (row.header) {
       parts.push(text(2, y + 16, "header", row.header));
@@ -85,7 +87,10 @@ export function forestChart({ rows, limit, format, over }) {
     }
     const title = `${row.label}: ${format(row.value)} (${format(row.low)} … ${format(row.high)})`;
     parts.push(text(2, y + 12, "name", row.label),
-      text(WIDTH, y + 12, row.over ? "value over" : "value", `${row.over ? `✕ ${over} ` : ""}${format(row.value)}`, "end"),
+      text(WIDTH, y + 12, row.over ? "value over" : "value", `${format(row.value)}${row.over ? ` ✕ ${over} ${format(limit)}` : ""}`,
+        "end"),
+      // Beside the interval only: a line down the whole chart would run through the names.
+      ...limits.map(([name, at]) => line(x(at), y + 15, x(at), y + 30, name)),
       line(x(row.low), y + 22, x(row.high), y + 22, "whisker"));
     const at = x(row.value);
     const attrs = { class: row.over ? "point over" : "point", "data-x": at };
@@ -93,9 +98,8 @@ export function forestChart({ rows, limit, format, over }) {
       : node("circle", { ...attrs, cx: at, cy: y + 22, r: 4.5 }, node("title", {}, title)));
     y += 34;
   }
-  const lines = [line(x(0), 0, x(0), y, "zero"), line(x(-limit), 0, x(-limit), y, "limit"), line(x(limit), 0, x(limit), y, "limit")];
-  for (const value of [-limit, 0, limit]) lines.push(text(x(value), y + 14, "tick", format(value), "middle"));
-  return node("svg", { viewBox: `0 0 ${WIDTH} ${y + 20}`, role: "img", class: "chart" }, [...lines, ...parts]);
+  for (const [, at] of limits) parts.push(text(x(at), y + 14, "tick", format(at), "middle"));
+  return node("svg", { viewBox: `0 0 ${WIDTH} ${y + 20}`, role: "img", class: "chart" }, parts);
 }
 
 /** The SVG element for a chart's tree. */

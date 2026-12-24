@@ -115,8 +115,11 @@ test("the first screen on a phone says what was met, what was missed and what co
   const lines = await all(".headline");
   assert.match(lines[0], /met 8 of the 9 targets/);
   assert.match(lines[1], /target 5, “Average gap for each student group”\. The result was 0\.11; the target was within 0\.10/);
-  const bottom = await run("[...document.querySelectorAll('.headline')].at(-1).nextElementSibling.getBoundingClientRect().bottom");
-  assert.ok(bottom < 740, `the line on new topics ends at ${bottom}`);
+  assert.match((await all(".missed-groups"))[0], /^3 of the 13 student groups were marked too high/);
+  for (const name of ["new-counts", "schools"]) {
+    const bottom = await run(`document.querySelector('.${name}').getBoundingClientRect().bottom`);
+    assert.ok(bottom < 740, `the line "${name}" ends at ${bottom}`);
+  }
 });
 
 test("the figures are those of the results files", { skip }, async () => {
@@ -180,6 +183,19 @@ test("on a phone and on a computer nothing is wider than the screen, in light an
           const name = value.previousElementSibling.getBBox(), box = value.getBBox();
           return name.x + name.width > box.x - 2;
         }).map((node) => node.previousElementSibling.textContent)`), [], `${device} ${lang}`);
+        // A word in a table is never broken: a wide table scrolls inside its frame instead.
+        assert.deepEqual(await run(
+          "[...new Set([...document.querySelectorAll('td')].map((cell) => getComputedStyle(cell).overflowWrap))]"),
+        ["normal"], `${device} ${lang}`);
+        // No dashed limit and no zero line runs through the name of a group.
+        assert.deepEqual(await run(`[...document.querySelectorAll('svg.chart line.limit, svg.chart line.zero')]
+          .flatMap((line) => {
+            const at = line.getBBox();
+            return [...line.ownerSVGElement.querySelectorAll('text.name')].filter((name) => {
+              const box = name.getBBox();
+              return at.x > box.x && at.x < box.x + box.width && at.y < box.y + box.height - 1 && at.y + at.height > box.y + 1;
+            }).map((name) => name.textContent);
+          })`), [], `${device} ${lang}`);
         await shot(`trust-${device}-${lang}-${theme}`);
         await shot(`trust-${device}-${lang}-${theme}-first`, false);
       }

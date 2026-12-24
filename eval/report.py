@@ -76,6 +76,11 @@ def _plain_mean(by_topic: dict) -> float:
     return sum(topic["qwk"]["value"] for topic in by_topic.values()) / len(by_topic)
 
 
+def _against_their_bars(means: list[float], bars: list[float]) -> str:
+    below = sum(mean < bar for mean, bar in zip(means, bars))
+    return ("neither below its bar", "one of them below its bar", "both below their bars")[below]
+
+
 def _block(found: dict) -> str:
     rows, overall, new = found["targets"], found["overall"], found["new_topics"]
     same_600 = found["comparison"]["on_the_same_essays"]
@@ -85,8 +90,11 @@ def _block(found: dict) -> str:
     most = max(school, key=lambda row: row["n"])
     day = datetime.fromisoformat(found["final.lock"]["date"])
     met = sum(row["met"] for row in rows)
+    winner = found["quoted"]["competition_winner"]
+    means = [_plain_mean(overall["by_topic"]), _plain_mean(new["by_topic"])]
+    bars = [row["bar"] for row in rows if row["id"] in ("1", "3")]
     lines = [
-        f"The test files were opened once, on {day.day} {day:%B %Y}. The marker met {met} of the {len(rows)} targets "
+        f"The test was run once, on {day.day} {day:%B %Y}. The marker met {met} of the {len(rows)} targets "
         "that were set before training began. Agreement is quadratic weighted kappa: 1 is perfect, 0 is chance. "
         "Brackets are 95% intervals.",
         "",
@@ -94,21 +102,23 @@ def _block(found: dict) -> str:
         "|---|---|---|---|---|",
         *map(_row, rows),
         "",
-        f"Targets 1 and 3 count all essays together. A plain mean of the five topics would be "
-        f"{_plain_mean(overall['by_topic']):.2f} and {_plain_mean(new['by_topic']):.2f}. This was written down before "
-        "the run.",
+        f"Targets 1 and 3 count all essays together. As plain means of the five topics they would be {means[0]:.2f} and "
+        f"{means[1]:.2f}, {_against_their_bars(means, bars)}. This was written down before the run.",
         "",
         "| Compared with | Essays | Theirs | This marker |",
         "|---|---|---|---|",
         f"| Counting words alone, new topics | {new['n']:,} | {found['comparison']['word_count_on_new_topics']['value']:.2f} "
         f"| {new['qwk']['value']:.2f} |",
-        f"| An 8-billion-parameter model with the marking guide, new topics | {found['comparison']['essays']:,} "
+        f"| Qwen3-VL 8B with the marking guide and six marked examples, new topics | {found['comparison']['essays']:,} "
         f"| {same_600[better]['value']:.2f} | {same_600['new_topics']['value']:.2f} |",
         f"| Published models of {published['parameters_millions_at_least']} million parameters or more, topics trained "
         f"on ({published['source']}) | {published['test_essays']:,}; here {overall['n']:,} "
         f"| {published['qwk_low']:.3f} to {published['qwk_high']:.3f} | {overall['qwk']['value']:.3f} |",
+        f"| Winners of the {winner['year']} Kaggle competition, topics trained on (private leaderboard) "
+        f"| about {winner['share_of_test_essays']:.0%} of the {published['test_essays']:,} "
+        f"| {winner['qwk']:.3f} | {overall['qwk']['value']:.3f} |",
         "",
-        "The paper does not say how its overall figure is worked out, so the last line is not a like-for-like comparison.",
+        "The paper does not say how its overall figure is worked out, so its line is not a like-for-like comparison.",
         "",
         f"On exam essays by high-school students in Beijing, with {most['n']} essays marked by teachers first, this "
         f"marker reached {most['qwk']:.2f} and counting words alone {most['words_qwk']:.2f}.",
