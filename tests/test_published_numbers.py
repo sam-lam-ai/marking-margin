@@ -32,6 +32,15 @@ def test_the_block_shows_the_nine_targets_met_and_missed():
     assert "counting words alone: 0.73" in rows["3"]
 
 
+def test_every_word_and_figure_of_the_block_is_the_one_the_fixture_holds():
+    """After a change that is meant, record the file again with this command and read its diff line by line:
+
+        .venv/Scripts/python -m eval.report > tests/fixtures/readme_block.md
+    """
+    wanted = (ROOT / "tests" / "fixtures" / "readme_block.md").read_text(encoding="utf-8")
+    assert report.readme_block() + "\n" == wanted
+
+
 def test_the_block_follows_the_files():
     found = report.load()
     found["targets"][0].update(value=0.7, low=0.69, high=0.71, met=False)
@@ -64,23 +73,42 @@ STRINGS = json.loads((ROOT / "web" / "strings.json").read_text(encoding="utf-8")
 PAGE = ("tr.", "tg.", "topic.", "new.", "known.", "cmp.", "sure.", "grp.", "sk.", "cn.", "bad.", "lim.", "cr.")
 # The only digits those texts may hold: names, licences, school grades, and numbers fixed before the test.
 FIXED = [
-    r"ASAP 2\.0", r"PERSUADE 2\.0", r"CC BY(-NC)? 4\.0", r"95%", r"5%", r"90%", r"30%", r"8B", r"8-billion", r"80 億",
+    r"ASAP 2\.0", r"PERSUADE 2\.0", r"CC BY(-NC)? 4\.0", r"8B", r"8-billion", r"80 億",
     r"8 位元", r"8-bit", r"400[- ]?(word|字)", r"(grade |（)(6|8|10)( 年級|\))", r"under 200", r"少於 200", r"200 random", r"200 次",
     r"0–20", r"0 to 20", r"0 至 20", r"\b0 means", r"\b1 means", r"\(1 is", r"0 is no", r"（1 代表", r"0 代表",
     r"above 0\b", r"大於 0", r"高於 0", r"[Tt]argets? 1 and 5", r"目標 1 和 5", r"1 代表每次", r"多於 1 分", r"共 6 級", r"滿分 20 分",
 ]
+# Shares that are settings of one text. In any other sentence the same figure would pass for a result.
+FIXED_IN = {
+    "tr.qwk": [r"95%"], "cn.chart_note": [r"\b5%", r"95%"], "cn.ranges": [r"90%", r"九成"], "tg.measure_6b": [r"30%"],
+}
+# A share in Chinese numerals, such as 九成五, would get past a search for digits.
+TYPED = re.compile(r"\d|[一二三四五六七八九]成")
+
+
+def typed_results(texts: dict) -> dict:
+    """The texts of the results page that hold a figure which the page didn't put in."""
+    left = {}
+    for key, text in texts.items():
+        if key.startswith(PAGE):
+            for allowed in FIXED_IN.get(key, []) + FIXED:
+                text = re.sub(allowed, "", text)
+            if TYPED.search(re.sub(r"\{\w+\}", "", text)):
+                left[key] = text
+    return left
 
 
 def test_the_texts_of_the_results_page_hold_no_result():
-    left = {}
-    for lang, texts in STRINGS.items():
-        for key, text in texts.items():
-            if key.startswith(PAGE):
-                for allowed in FIXED:
-                    text = re.sub(allowed, "", text)
-                if re.search(r"\d", re.sub(r"\{\w+\}", "", text)):
-                    left[f"{lang} {key}"] = text
-    assert left == {}
+    assert {lang: typed_results(texts) for lang, texts in STRINGS.items()} == {"en": {}, "zh": {}}
+
+
+@pytest.mark.parametrize("key, text", [
+    ("tg.mean_1", "It gave the human mark on 90% of essays."), ("tg.mean_1", "It was within one mark on 95%."),
+    ("sure.intro", "About 30% were handed over."), ("grp.intro", "Only 5% were wrong."),
+    ("tg.mean_1", "有九成五作文得到相同分數。"),
+])
+def test_a_typed_result_is_noticed(key, text):
+    assert list(typed_results({key: text})) == [key]
 
 
 def test_the_texts_say_no_more_than_the_figures_do():

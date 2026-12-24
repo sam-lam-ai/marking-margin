@@ -1,5 +1,8 @@
 // The results page in real Chrome, with a site built without any model.
 //   node --test tests/browser/trust.mjs      leaves screenshots in var/shots/ (not in git)
+// tests/fixtures/trust_page.json holds every word and figure of the page. After a change that is meant, record it again
+// with this command and read the file's diff line by line:
+//   RECORD=1 node --test tests/browser/trust.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,6 +17,7 @@ import { makeFolder, removeFolder } from "./with-page.mjs";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const PYTHON = join(ROOT, ".venv", "Scripts", "python.exe");
 const SHOTS = join(ROOT, "var", "shots");
+const FIXTURE = join(ROOT, "tests", "fixtures", "trust_page.json");
 const skip = !findChrome() ? "Chrome not found" : !existsSync(PYTHON) ? "no Python environment" : false;
 const IDS = ["3", "4", "6a", "6b", "1", "5", "2", "7a", "7b"];
 
@@ -32,6 +36,25 @@ async function open(query) {
   await page.cdp("Page.navigate", { url: server.url + "trust.html" + query });
   await ready();
 }
+
+/**
+ * The title, the heading and the report as lines: one for every element, with its classes, its attributes and its own
+ * words. A table row is one line. In a chart, the attributes are where each mark is drawn.
+ */
+const read = () => run(`(() => {
+  const tidy = (text) => text.replace(/\\s+/g, " ").trim();
+  const lines = ["title: " + document.title, "h1: " + tidy(document.querySelector("h1").textContent)];
+  const walk = (node, depth) => {
+    const attributes = [...node.attributes].map((a) => " " + a.name + "=" + JSON.stringify(a.value)).join("");
+    const row = node.tagName === "TR";
+    const words = row ? [...node.children].map((cell) => tidy(cell.textContent)).join(" | ")
+      : tidy([...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.data).join(" "));
+    lines.push("  ".repeat(depth) + node.tagName.toLowerCase() + attributes + (words ? ": " + words : ""));
+    if (!row) for (const child of node.children) walk(child, depth + 1);
+  };
+  walk(document.getElementById("report"), 0);
+  return lines;
+})()`);
 
 async function size(width, height) {
   await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 700 });
@@ -73,6 +96,17 @@ test("the nine targets show in both languages, with words for met and missed", {
     assert.equal(await count("svg.chart"), 3);
     assert.equal(await count("figure details table"), 3);
   }
+});
+
+test("every word, figure and chart mark is the one the fixture holds, in both languages", { skip }, async () => {
+  const found = {};
+  for (const lang of ["en", "zh"]) {
+    await open(`?lang=${lang}`);
+    found[lang] = await read();
+  }
+  if (process.env.RECORD) writeFileSync(FIXTURE, JSON.stringify(found, null, 1) + "\n");
+  const wanted = JSON.parse(readFileSync(FIXTURE, "utf8"));
+  for (const lang of ["en", "zh"]) assert.deepEqual(found[lang], wanted[lang], lang);
 });
 
 test("the first screen on a phone says what was met, what was missed and what counts", { skip }, async () => {
