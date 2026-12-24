@@ -1,5 +1,5 @@
 // A small static server for the browser checks. Like GitHub Pages, it sends no special headers.
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 
@@ -8,9 +8,19 @@ const TYPES = {
   ".json": "application/json", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml",
 };
 
+async function sendWithPauses(response, bytes, ms) {
+  const third = Math.ceil(bytes.length / 3);
+  for (let start = 0; start < bytes.length && !response.destroyed; start += third) {
+    if (start) await new Promise((done) => setTimeout(done, ms));
+    response.write(bytes.subarray(start, start + third));
+  }
+  response.end();
+}
+
 /**
  * Serve a folder on this computer. breakAfterBytes cuts every longer file off there, like a lost connection; set the
- * returned server's breakAfterBytes to undefined to mend it.
+ * returned server's breakAfterBytes to undefined to mend it. Set its stallAfterBytes to stop sending there without
+ * closing, and its pauseMs to send the model in three parts with that wait between them.
  */
 export async function serve(dir, { breakAfterBytes } = {}) {
   const root = resolve(dir);
@@ -35,6 +45,10 @@ export async function serve(dir, { breakAfterBytes } = {}) {
       createReadStream(path, { end: settings.breakAfterBytes - 1 })
         .on("end", () => response.socket.end())  // the promised length is never reached
         .pipe(response, { end: false });
+    } else if (size > settings.stallAfterBytes) {
+      createReadStream(path, { end: settings.stallAfterBytes - 1 }).pipe(response, { end: false });
+    } else if (settings.pauseMs && size > 30_000_000) {
+      sendWithPauses(response, readFileSync(path), settings.pauseMs);
     } else {
       createReadStream(path).pipe(response);
     }

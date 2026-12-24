@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from marker.textrules import count_words
+
 ROOT = Path(__file__).resolve().parents[1]
 STRINGS = json.loads((ROOT / "web" / "strings.json").read_text(encoding="utf-8"))
 EN, ZH = STRINGS["en"], STRINGS["zh"]
@@ -25,6 +27,8 @@ FIXED = [
     ("Not clear yet: mark more essays", "未能確定，請再批改多些"),
 ]
 COLLOQUIAL = "嘅咗唔喺啲冇嗰佢哋嚟咁噉攞"
+# Colloquial words that single characters can't catch: each of their characters is good written Chinese.
+COLLOQUIAL_WORDS = ("來來去去", "黏在一起", "站得住", "出毛病", "間中")
 # Chinese that touches English or a figure without a space between them.
 JOINED = re.compile(r"[一-鿿][A-Za-z0-9{]|[A-Za-z0-9}%][一-鿿]")
 
@@ -49,6 +53,18 @@ def test_the_fixed_copy_is_there_word_for_word():
 
 def test_the_chinese_is_written_chinese():
     assert [key for key, text in ZH.items() if set(text) & set(COLLOQUIAL)] == []
+
+
+def test_no_colloquial_words():
+    found = [key for key, text in ZH.items() if any(word in text for word in COLLOQUIAL_WORDS)]
+    assert [key for key in found if key != "bad.real"] == []  # a text of the results page, still to be reworded
+
+
+def test_the_length_of_the_timed_essay_is_the_one_the_page_names():
+    """mark.speed speaks of a 400-word essay: the one that eval/results/browser_speed.json was measured on."""
+    essay = (ROOT / "tests" / "fixtures" / "essay_400.txt").read_text(encoding="utf-8")
+    assert count_words(essay) == 400
+    assert "400-word" in EN["mark.speed"] and " 400 字" in ZH["mark.speed"]
 
 
 def test_chinese_and_english_or_numbers_are_spaced():
@@ -146,7 +162,7 @@ def test_the_two_topics_named_as_younger_are_the_youngest_grades():
     assert sorted(grades)[:2] == [6, 8]
 
 
-def test_the_limits_are_five_sentences_and_the_fixed_one_without_figures():
+def test_the_limits_are_six_sentences_and_the_fixed_one_without_figures():
     for texts in (EN, ZH):
-        limits = [texts[f"limit.{name}"] for name in ("american", "topics", "chinese", "bands", "why")]
+        limits = [texts[f"limit.{name}"] for name in ("american", "topics", "chinese", "length", "bands", "why")]
         assert not re.search(r"\d", "".join(limits[1:]))

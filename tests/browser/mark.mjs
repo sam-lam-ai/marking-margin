@@ -1,130 +1,16 @@
-// The mark page in real Chrome, with the site's own model.
-//   node --test tests/browser/mark.mjs      leaves screenshots in var/shots/ (not in git)
+// The mark page in real Chrome, with the site's own model: what it shows of an essay.
+//   node --test tests/browser/mark.mjs
 // Needs var/export/marker.int8.onnx, the tokenizer in var/models/ and Chrome. What the page shows is held to what
-// Python says about the same texts (tests/make_page_cases.py).
+// Python says about the same texts (tests/make_page_cases.py). Failures, storage and the screen's sizes are checked in
+// mark-faults.mjs; the two can run side by side.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { test } from "node:test";
 
-import { findChrome, openPage } from "./chrome.mjs";
-import { serve } from "./serve.mjs";
-import { makeFolder, removeFolder } from "./with-page.mjs";
-
-const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const PYTHON = join(ROOT, ".venv", "Scripts", "python.exe");
-const MODEL = join(ROOT, "var", "export", "marker.int8.onnx");
-const TOKENIZER = join(ROOT, "var", "models", "ettin-68m");
-const SHOTS = join(ROOT, "var", "shots");
-const skip = !findChrome() ? "Chrome not found" : !existsSync(PYTHON) ? "no Python environment"
-  : !existsSync(MODEL) ? "the exported model is not here" : false;
-
-const read = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
-const settings = read("web/settings.json");
-const strings = read("web/strings.json");
-const comments = read("web/comments.json");
-const examples = existsSync(join(ROOT, "web", "examples.json")) ? read("web/examples.json") : [];
-const SKILLS = ["cohesion", "syntax", "vocabulary", "phraseology", "grammar", "conventions"];
-
-const sample = readFileSync(join(ROOT, "tests", "fixtures", "essay_400.txt"), "utf8").replaceAll("\r\n", "\n");
-const long = examples.map((example) => example.text).join("\n\n"); // about 2,000 words or more
-const chinese = "我認為學校應該在九時開始上課，因為學生需要更多睡眠，上課時才能專心。".repeat(3);
-const twenty = "I think that the school day should start later because many students are very tired in the morning.";
-const paragraph = sample.split("\n\n")[2];
-const repeated = Array(5).fill(paragraph).join("\n\n");
-// Texts of our own with their words shuffled; before() takes the first one that the word-order rule catches.
-const bad = read("tests/fixtures/bad_inputs.json").filter((item) => item.kind === "shuffled").map((item) => item.text);
-let shuffled;
-
-let server, page, folder, site, python;
-
-const q = JSON.stringify;
-const text = (selector) => page.evaluate(`document.querySelector(${q(selector)})?.innerText ?? ""`);
-const texts = (selector) => page.evaluate(`[...document.querySelectorAll(${q(selector)})].map((n) => n.innerText)`);
-const count = (selector) => page.evaluate(`document.querySelectorAll(${q(selector)}).length`);
-const click = (selector) => page.evaluate(`document.querySelector(${q(selector)}).click()`);
-const stage = () => page.evaluate("document.getElementById('result').dataset.stage");
-const hidden = (id) => page.evaluate(`document.getElementById(${q(id)}).hidden`);
-const modelRequests = () => page.requests().filter((url) => url.endsWith(".onnx")).length;
-const cached = () => page.evaluate(
-  "caches.open('marking-margin-model').then((c) => c.keys()).then((keys) => keys.map((k) => k.url))");
-
-const type = (value) => page.evaluate(`(() => {
-  const box = document.getElementById("essay");
-  box.value = ${q(value)};
-  box.dispatchEvent(new Event("input"));
-})()`);
-const submit = () => page.evaluate("document.getElementById('mark-form').requestSubmit()");
-const until = (wanted, ms = 90_000) => page.waitFor(`document.getElementById('result').dataset.stage === ${q(wanted)}`, ms);
-async function mark(value, wanted = "done") {
-  await type(value);
-  await submit();
-  await until(wanted);
-}
-
-/** Load the page afresh, in English. The model in the browser's cache stays. */
-async function fresh() {
-  await page.evaluate("window.stale = true");
-  await page.cdp("Page.navigate", { url: server.url + "index.html?lang=en" });
-  await page.waitFor("document.readyState === 'complete' && !window.stale"
-    + " && document.querySelector('#mark:enabled') !== null", 10_000);
-}
-const emptyCache = () => page.evaluate("caches.delete('marking-margin-model')");
-
-/** Run with one file of the site changed, and put it back. */
-async function withFile(name, change, run) {
-  const path = join(site, name);
-  const before = readFileSync(path, "utf8");
-  writeFileSync(path, change(before));
-  try {
-    return await run();
-  } finally {
-    writeFileSync(path, before);
-  }
-}
-
-/** What the page shows of a result, in the terms Python uses. */
-const shown = () => page.evaluate(`(() => {
-  const result = document.getElementById("result");
-  const strip = [...result.querySelectorAll(".strip span")];
-  const inRange = strip.flatMap((cell, i) => (cell.classList.contains("in") ? [i + 1] : []));
-  return {
-    mark: strip.findIndex((cell) => cell.classList.contains("shown")) + 1,
-    low: inRange[0], high: inRange.at(-1),
-    handOver: result.querySelector(".summary").classList.contains("ask"),
-    bands: [...result.querySelectorAll(".skills li")].map((item) => Number(item.dataset.band)),
-  };
-})()`);
-const decision = ({ mark, low, high, handOver, bands }) => ({ mark, low, high, handOver, bands });
-
-before(async () => {
-  if (skip) return;
-  folder = makeFolder({});
-  site = join(folder, "site");
-  execFileSync(PYTHON, ["-c", "import sys; from pathlib import Path; import build_site; "
-    + "build_site.build(*map(Path, sys.argv[1:]))", site, MODEL, TOKENIZER], { cwd: ROOT });
-  const caught = "import json, sys; from marker.textrules import RULES, odd_order, refusal; "
-    + "print(next(i for i, t in enumerate(json.load(sys.stdin)) if not refusal(t, RULES) and odd_order(t, RULES)))";
-  shuffled = bad[Number(execFileSync(PYTHON, ["-c", caught], { cwd: ROOT, input: q(bad) }))];
-  const named = { sample, long, shuffled, chinese, twenty, repeated,
-    ...Object.fromEntries(examples.map((example) => [example.id, example.text])) };
-  const [input, output] = [join(folder, "texts.json"), join(folder, "cases.json")];
-  writeFileSync(input, q(Object.values(named)));
-  execFileSync(PYTHON, ["-m", "tests.make_page_cases", input, output], { cwd: ROOT, stdio: "ignore" });
-  const answers = JSON.parse(readFileSync(output, "utf8"));
-  python = Object.fromEntries(Object.keys(named).map((name, i) => [name, answers[i]]));
-  server = await serve(site);
-  page = await openPage(server.url + "index.html?lang=en");
-  await page.waitFor("document.querySelector('#mark:enabled') !== null", 10_000);
-}, { timeout: 300_000 });
-
-after(async () => {
-  await page?.close();
-  await server?.close();
-  if (folder) await removeFolder(folder);
-});
+import {
+  skip, read, settings, strings, comments, examples, SKILLS, sample, long, chinese, twenty, repeated,
+  shuffled, server, q, text, texts, count, click, stage, hidden, modelRequests, cached, type, submit, until,
+  mark, fresh, withFile, shown, decision, python, page,
+} from "./mark-page.mjs";
 
 test("before the first click: what the page does, that the essay stays, and what is downloaded", { skip }, async () => {
   const body = await text("main");
@@ -133,6 +19,13 @@ test("before the first click: what the page does, that the essay stays, and what
   assert.match(await text("#download-note"), /about 86 MB[\s\S]*69 MB/);
   assert.match(await text("#download-note"), /about 1\.0 s/);
   assert.equal(await count("#examples button"), 8);
+  // Letters, so that a button can't be taken for one of the marks 1 to 6.
+  assert.deepEqual(await texts("#examples button"), [..."ABCDEFGH"]);
+  const spoken = () => page.evaluate("document.querySelector('#examples button').getAttribute('aria-label')");
+  assert.equal(await spoken(), "Essay A");
+  await click("#toggle");
+  assert.equal(await spoken(), "學生作文 A");
+  await click("#toggle");
   assert.equal(modelRequests(), 0);
 });
 
@@ -173,16 +66,19 @@ test("marks the sample as Python does, and shows everything about it", { skip },
     : `Likely range: ${wanted.low} to ${wanted.high}`), result);
   assert.ok(result.includes(comments.marks[wanted.mark].en));
   assert.equal(await count("#result .skills li"), 6);
-  assert.equal(await count("#result .comment"), 3);
+  assert.equal(await count("#result .comment"), wanted.comments);
+  assert.ok(result.includes(strings.en["mark.skills_note"]), result);
   for (const comment of await texts("#result .comment p")) {
     assert.ok(SKILLS.some((skill, i) => comments.skills[skill][wanted.bands[i]].en === comment), comment);
   }
-  assert.equal(await count("#result .limits li"), 6);
+  assert.equal(await count("#result .limits li"), 7);
+  assert.equal(await page.evaluate("document.querySelectorAll('#result .limits li')[3].innerText"),
+    strings.en["limit.length"]);
   assert.equal(await page.evaluate("document.querySelector('#result .limits li:last-child').innerText"),
     "A second opinion, not a grade. The teacher decides.");
   assert.equal(await page.evaluate("document.querySelector('#result a').getAttribute('href')"), "trust.html?lang=en");
   assert.doesNotMatch(await text("body"), /NaN|undefined|null|\{\w+\}/);
-  assert.ok(!result.includes("A human marker"));
+  assert.ok(!result.includes("human mark"));
   assert.equal(await hidden("status"), true);
 
   const bar = await page.evaluate("window.bar");
@@ -205,7 +101,7 @@ test("the eight examples are marked live, with the human mark beside them", { sk
     await until("done");
     assert.deepEqual(await shown(), decision(python[example.id]), example.id);
     const result = await text("#result");
-    assert.ok(result.includes(`A human marker gave this essay ${example.mark} out of 6.`), result);
+    assert.ok(result.includes(`The human mark for this essay is ${example.mark} out of 6.`), result);
     assert.ok(result.includes(example.credit), result);
   }
   const found = examples.map((example) => ({ ...python[example.id], human: example.mark }));
@@ -317,127 +213,92 @@ test("second visit: the model comes from the cache", { skip }, async () => {
   assert.deepEqual(await shown(), decision(python.sample));
 });
 
-const failed = async () => {
-  const result = await text("#result");
-  assert.ok(result.includes(strings.en["mark.failed_load"]), result);
-  assert.equal(await count("#result #retry"), 1);
-  assert.equal(await count("#result .strip"), 0);
-  assert.equal(await hidden("status"), true);
-};
-
-test("broken download: a message and a retry button, nothing kept, and the retry works", { skip }, async () => {
+test("a screen reader hears the label, the mark and the range, not the whole result", { skip }, async () => {
   await fresh();
-  await emptyCache();
-  server.breakAfterBytes = 30_000_000; // only the model is longer
-  try {
-    await mark(sample, "failed");
-    await failed();
-    assert.deepEqual(await cached(), []);
-  } finally {
-    server.breakAfterBytes = undefined;
-  }
-  await click("#retry");
+  const said = () => page.evaluate("document.getElementById('said').textContent");
+  await mark(sample);
+  assert.equal(await page.evaluate("document.querySelector('#result[aria-live], #result [aria-live]')"), null);
+  assert.equal(await page.evaluate("document.getElementById('said').getAttribute('aria-live')"), "polite");
+  const [label, shownMark, range] = await Promise.all(
+    ["#result .label", "#result .mark", "#result .range"].map(text));
+  assert.equal(await said(), `${label}. ${shownMark}. ${range}`);
+  // A message that isn't a mark is short, and said whole.
+  await mark(twenty, "refused");
+  assert.ok((await said()).includes("At least 50 English words are needed."), await said());
+  await type("");
+  assert.equal(await said(), "");
+});
+
+test("the keyboard focus stays on an example button when its result arrives", { skip }, async () => {
+  await fresh();
+  await page.evaluate("document.querySelectorAll('#examples button')[2].focus()");
+  await page.evaluate("document.activeElement.click()");
+  await submit();
   await until("done");
-  assert.deepEqual(await shown(), decision(python.sample));
-  assert.equal((await cached()).length, 1);
+  assert.equal(await page.evaluate("document.activeElement.textContent"), "C");
+  assert.equal(await page.evaluate("document.activeElement.getAttribute('aria-pressed')"), "true");
+  await type(sample);
+  assert.equal(await count("#examples button[aria-pressed=true]"), 0);
 });
 
-test("a file that isn't the published one is not kept or used", { skip }, async () => {
-  await emptyCache();
-  await withFile("settings.json", (json) => json.replace(settings.model.sha256, "0".repeat(64)), async () => {
-    await fresh();
-    await mark(sample, "failed");
-    await failed();
-    assert.deepEqual(await cached(), []);
-  });
-});
-
-test("cache refused: the essay is still marked", { skip }, async () => {
-  const refuse = "caches.open = () => Promise.reject(new Error('refused'));\n";
-  await withFile("worker.js", (code) => refuse + code, async () => {
-    await fresh();
-    await mark(sample);
-    assert.deepEqual(await shown(), decision(python.sample));
-  });
-});
-
-test("output that isn't a number gives a message and no mark", { skip }, async () => {
-  for (const output of ["probs", "language"]) {
-    await withFile("worker.js", (code) => code.replace(`Array.from(output.${output}.data)`,
-      `Array.from(output.${output}.data, () => NaN)`), async () => {
+test("no third comment for a skill that is no stronger than the two lowest, or that needs work", { skip }, async () => {
+  // The model's six language numbers are replaced by ones that give these scores.
+  const raw = (scores) => scores.map((score, i) => (score - settings.stretch[i][0]) / settings.stretch[i][1]);
+  for (const [scores, third] of [
+    [[3, 3, 3, 3, 3, 3], null],          // all alike
+    [[2.5, 3, 3, 3, 3, 3], null],        // the best of the others equals the second lowest
+    [[1, 1, 1.5, 2, 2, 2], null],        // the best of the others needs work
+    [[2.5, 2.5, 4, 3, 3, 3], "Vocabulary · Strong"],
+  ]) {
+    await withFile("worker.js", (code) => code.replace("Array.from(output.language.data)", q(raw(scores))), async () => {
       await fresh();
-      await mark(sample, "failed");
-      const result = await text("#result");
-      assert.ok(result.includes(strings.en["mark.failed_mark"]), result);
-      assert.equal(await count("#result #retry"), 1);
-      assert.equal(await count("#result .strip"), 0);
+      await mark(sample);
+      assert.equal(await count("#result .comment"), third ? 3 : 2, q(scores));
+      assert.equal(await count("#result h3"), third ? 2 : 1, q(scores));
+      if (third) assert.equal(await page.evaluate("document.querySelector('#result .comment:last-of-type h4, "
+        + "#result h3:last-of-type + .comment h4').innerText"), third);
     });
   }
 });
 
-test("no WebAssembly: a clear message and no download", { skip }, async () => {
-  const { identifier } = await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: "delete window.WebAssembly" });
+test("one essay at a time: presses don't pile up in the worker", { skip }, async () => {
+  const { identifier } = await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
+    window.sent = [];
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...rest) {
+      if (message.type === "mark") window.sent.push(message.text);
+      return post.call(this, message, ...rest);
+    };` });
+  // The texts are typed and sent one after another, a moment apart, as a visitor would.
+  const press = (values) => page.evaluate(`(async () => {
+    window.sent = [];
+    const box = document.getElementById("essay");
+    for (const value of ${q(values)}) {
+      box.value = value;
+      box.dispatchEvent(new Event("input"));
+      document.getElementById("mark-form").requestSubmit();
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  })()`);
   try {
     await fresh();
-    const before = modelRequests();
-    await mark(sample, "nowasm");
-    assert.ok((await text("#result")).includes(strings.en["mark.no_wasm"]));
-    assert.equal(modelRequests(), before);
+    await mark(sample);
+    // Ten presses on one text: the box doesn't change between them.
+    await page.evaluate(`(async () => {
+      window.sent = [];
+      for (let i = 0; i < 10; i++) {
+        document.getElementById("mark-form").requestSubmit();
+        await new Promise((done) => setTimeout(done, 100));
+      }
+    })()`);
+    await until("done");
+    assert.equal(await page.evaluate("window.sent.length"), 1);
+    // Three texts sent while a long one is marked: only the last of them is marked after it.
+    await press([long, examples[0].text, examples[1].text, examples[2].text]);
+    await until("done");
+    assert.deepEqual(await page.evaluate("window.sent"), [long, examples[2].text]);
+    assert.deepEqual(await shown(), decision(python[examples[2].id]));
   } finally {
     await page.cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier });
-  }
-});
-
-test("phone and desktop, light and dark, both languages: no sideways scrolling", { skip, timeout: 300_000 }, async () => {
-  mkdirSync(SHOTS, { recursive: true });
-  const shot = async (name, whole) => {
-    const { data } = await page.cdp("Page.captureScreenshot", { captureBeyondViewport: whole });
-    writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, "base64"));
-  };
-  /** One state of the page in all eight views; switching keeps it. */
-  async function views(state) {
-    for (const width of [375, 1280]) {
-      for (const scheme of ["light", "dark"]) {
-        await page.cdp("Emulation.setDeviceMetricsOverride",
-          { width, height: width === 375 ? 812 : 800, deviceScaleFactor: 1, mobile: width === 375 });
-        await page.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
-        for (const language of ["en", "zh"]) {
-          if ((await page.evaluate("document.documentElement.lang")).slice(0, 2) !== language) await click("#toggle");
-          const name = `mark-${language}-${scheme}-${width}-${state}`;
-          await page.evaluate("scrollTo(0, 0)");
-          await shot(name, false);
-          await shot(`${name}-whole`, true);
-          if (state !== "empty") {
-            await page.evaluate("document.getElementById('result').scrollIntoView()");
-            await shot(`${name}-result`, false);
-          }
-          const [scroll, inner] = await page.evaluate(
-            "[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
-          assert.ok(scroll <= inner && inner <= width, `${name}: ${scroll} wide in ${inner}`);
-        }
-      }
-    }
-  }
-  const example = (handOver) => examples.findIndex((one) => python[one.id].handOver === handOver);
-  await fresh();
-  await views("empty");
-  for (const [state, handOver] of [["ask", true], ["second", false]]) {
-    await click(`#examples button:nth-of-type(${example(handOver) + 1})`);
-    await submit();
-    await until("done");
-    await views(state);
-  }
-  await mark(long);
-  await views("long");
-  await mark(chinese, "refused");
-  await views("refused");
-  await emptyCache();
-  await fresh();
-  server.breakAfterBytes = 30_000_000;
-  try {
-    await mark(sample, "failed");
-    await views("error");
-  } finally {
-    server.breakAfterBytes = undefined;
   }
 });

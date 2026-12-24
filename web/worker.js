@@ -5,6 +5,7 @@ import { cleanText } from "./clean.js";
 import { countWords } from "./refuse.js";
 
 const CACHE = "marking-margin-model";  // every site of one GitHub account shares an address, so the name says whose
+const STALL_MS = 30_000;  // no byte of the model for this long: it isn't coming
 let session, tokenizer, maxTokens;
 
 /** Fetch a file that must be there. */
@@ -14,22 +15,36 @@ async function get(url, signal) {
   return response;
 }
 
-/** The model's bytes, with a progress message for every part. A broken download throws, so no half file is used. */
-async function download(url, signal) {
-  const response = await get(url, signal);
-  // GitHub Pages compresses the model, and content-length is then the compressed size. 0 means: size not known.
-  const total = response.headers.has("content-encoding") ? 0 : Number(response.headers.get("content-length"));
-  const parts = [];
-  let loaded = 0;
-  const reader = response.body.getReader();  // not "for await": Safari has that only since version 27
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    loaded += value.length;
-    postMessage({ type: "progress", loaded, total });
+/**
+ * The model's bytes, with a progress message for every part. A broken download throws, so no half file is used. One
+ * that stops without breaking off is given up through `stop` after 30 seconds, so the page can offer another try.
+ */
+async function download(url, stop) {
+  let timer;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stop.abort(new Error("the download stopped moving")), STALL_MS);
+  };
+  try {
+    wait();
+    const response = await get(url, stop.signal);
+    // GitHub Pages compresses the model, and content-length is then the compressed size. 0 means: size not known.
+    const total = response.headers.has("content-encoding") ? 0 : Number(response.headers.get("content-length"));
+    const parts = [];
+    let loaded = 0;
+    const reader = response.body.getReader();  // not "for await": Safari has that only since version 27
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      wait();
+      parts.push(value);
+      loaded += value.length;
+      postMessage({ type: "progress", loaded, total });
+    }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+  } finally {
+    clearTimeout(timer);
   }
-  return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
 const fingerprint = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
@@ -39,8 +54,8 @@ const fingerprint = async (bytes) => Array.from(new Uint8Array(await crypto.subt
  * The published model: from the browser's cache, else downloaded, checked and kept. A file that fails the check is not
  * kept. A browser that refuses its cache (a private window can) downloads each time and still works.
  */
-async function modelBytes(url, sha256, signal) {
-  if (!sha256) return download(url, signal);  // the speed and parity checks name a file of their own
+async function modelBytes(url, sha256, stop) {
+  if (!sha256) return download(url, stop);  // the speed and parity checks name a file of their own
   const address = new URL(url, location.href).href;
   let cache = null;
   try {
@@ -54,7 +69,7 @@ async function modelBytes(url, sha256, signal) {
   } catch {
     // no cache, or a kept file that can't be read: download it
   }
-  const bytes = await download(address, signal);
+  const bytes = await download(address, stop);
   if (await fingerprint(bytes) !== sha256) throw new Error("the model file is not the published one");
   try {
     for (const old of await cache.keys()) await cache.delete(old);  // earlier models, before room is needed
@@ -75,7 +90,7 @@ async function load(message) {
   const stop = new AbortController();
   const json = async (url) => (await get(url, stop.signal)).json();
   const [bytes, words, settings] = await Promise.all([
-    modelBytes(message.model, message.sha256, stop.signal),
+    modelBytes(message.model, message.sha256, stop),
     json(folder + "tokenizer.json"),
     json(folder + "tokenizer_config.json"),
   ]).catch((error) => {

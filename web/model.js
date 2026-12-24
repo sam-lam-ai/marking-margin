@@ -9,8 +9,11 @@ export function createMarker({ settings, onProgress }) {
   const worker = new Worker(new URL("worker.js", import.meta.url), { type: "module" });
   const waiting = new Map();  // 0 for the load, else the essay's number
   let latest = 0;
+  let busy = Promise.resolve();  // settles when the worker has finished the essay it is marking
+  let broken = null;  // what ended the worker
   const answer = (id) => new Promise((resolve, reject) => waiting.set(id, { resolve, reject }));
   const fail = (error) => {
+    broken = error;
     for (const { reject } of waiting.values()) reject(error);
     waiting.clear();
   };
@@ -43,8 +46,11 @@ export function createMarker({ settings, onProgress }) {
       const id = ++latest;
       try {
         await ready;
+        await busy;
         if (id !== latest) return null;  // never sent: the model marks one essay at a time
+        if (broken) throw broken;
         const result = answer(id);
+        busy = result.catch(() => {});
         worker.postMessage({ type: "mark", id, text });
         const found = await result;
         return id === latest ? found : null;

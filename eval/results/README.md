@@ -1,7 +1,8 @@
 # Results files
 
 The final run writes seven results files and a lock file. The other files were made before it: `eight_bit.json`,
-`parity.json`, `bad_inputs.json`, `browser_speed.json` and `raters_train.json`.
+`parity.json`, `bad_inputs.json`, `browser_speed.json` and `raters_train.json`. `joined_essays.json` was made after
+it, on dev essays.
 `verdict_sim.json` belongs to the check page, not to the test of our marker. `eight_bit.json` holds figures on 1,000 dev
 essays, not on test essays, with cut-offs tuned on the same essays.
 
@@ -102,3 +103,11 @@ verdict (`few`, `dont`, `second`, `unclear`). The verdicts come from the page's 
 The teacher's mark comes from a hidden quality without noise, the AI's from the same quality plus noise, and both are cut
 so that the marks come in the same shares. Real teachers disagree with each other, and real markers can err in other
 ways, so the shares show how the rules behave and promise nothing about one school.
+
+## joined_essays.json (does length raise the mark? `python -m eval.joined_essays`)
+
+`model`, `seed`, `pairs_drawn`: pairs of dev essays on one topic, no essay twice, joined with a blank line. `left_out`:
+pairs whose joined text is `cut`, and pairs with a text, alone or joined, that the page would refuse (`refused`). The
+other pairs are compared: `higher`, `same` and `lower` count the joined text's mark against the higher of the two marks
+that the essays get alone, and `higher_second_opinion_only` the higher ones that the page would not have sent to the
+teacher. Counts only.

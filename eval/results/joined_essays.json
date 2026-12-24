@@ -1,0 +1,13 @@
+{
+  "model": "marker-3711b673.onnx",
+  "seed": 7,
+  "pairs_drawn": 150,
+  "left_out": {
+    "cut": 24,
+    "refused": 0
+  },
+  "higher": 93,
+  "same": 32,
+  "lower": 1,
+  "higher_second_opinion_only": 50
+}

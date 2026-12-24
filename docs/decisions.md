@@ -623,3 +623,11 @@ Decision: the site build stops, before it empties the old site, when a results f
 also stops when the model or the tokenizer is not the tested file.
 Reason: a half-built or untested site must never be published. The measuring tools build with other model sizes, so the
 check of the hashes is on the command line only.
+
+## Length and the mark
+
+Decision: page 1 names among its limits that length raises the mark.
+Reason: students pad. After the final run, and without any change to the model or its settings, 150 pairs of dev essays
+on one topic were joined and marked as the page marks them (`python -m eval.joined_essays`,
+`eval/results/joined_essays.json`). 24 joined texts were cut and left out. Of the other 126, 93 got a higher mark than
+the better essay alone, 32 the same and 1 a lower one. 50 of the 93 would have shown "Second opinion only".

@@ -7,7 +7,8 @@ import { oddOrder, refusal } from "./refuse.js";
 const SKILLS = ["cohesion", "syntax", "vocabulary", "phraseology", "grammar", "conventions"];  // as marker/config.py
 const MARKS = [1, 2, 3, 4, 5, 6];
 const REASONS = { short: "copy.too_short", not_english: "copy.not_english", repeated: "copy.repeated" };
-const LIMITS = ["limit.american", "limit.topics", "limit.chinese", "limit.bands", "limit.why", "copy.every_result"];
+const LIMITS = ["limit.american", "limit.topics", "limit.chinese", "limit.length", "limit.bands", "limit.why",
+  "copy.every_result"];
 
 const byId = (id) => document.getElementById(id);
 const box = byId("essay");
@@ -70,6 +71,7 @@ async function run(mine) {
 
 function send() {
   const text = box.value;
+  if (job?.stage === "working" && job.text === text) return;  // it is being marked already
   const mine = { text };
   job = mine;
   if (!text.trim()) mine.stage = "empty";  // before refusal(), which would call it "not English"
@@ -140,19 +142,24 @@ function summary(outcome, text) {
   ]);
 }
 
-/** The six skills as bands, then comments on the two lowest and on the highest of the rest. */
+/**
+ * The six skills as bands, then comments on the two lowest, and on the highest of the rest if it is stronger than both
+ * and doesn't need work.
+ */
 function skills({ scores }) {
   const bands = scores.map((score) => band(score, settings.bands));
   const lowestFirst = SKILLS.map((_, i) => i).sort((a, b) => scores[a] - scores[b]);  // equal ones keep their order
   const weak = lowestFirst.slice(0, 2);
   const rest = SKILLS.map((_, i) => i).filter((i) => !weak.includes(i));
-  const strong = rest.reduce((best, i) => (scores[i] > scores[best] ? i : best));
+  const best = rest.reduce((found, i) => (scores[i] > scores[found] ? i : found));
+  const strong = scores[best] > scores[weak[1]] && bands[best] > 0 ? [best] : [];
   const comment = (i) => el("div", { class: "comment" }, [
     el("h4", {}, `${t(`skill.${SKILLS[i]}`)} · ${t(`band.${bands[i]}`)}`),
     el("p", {}, comments.skills[SKILLS[i]][bands[i]][language]),
   ]);
   return [
     el("h2", {}, t("mark.skills")),
+    el("p", { class: "note" }, t("mark.skills_note")),
     el("ul", { class: "skills" }, SKILLS.map((skill, i) => el("li", { "data-band": bands[i] }, [
       el("span", {}, t(`skill.${skill}`)),
       el("span", { class: "steps", "aria-hidden": "true" },
@@ -162,7 +169,7 @@ function skills({ scores }) {
     el("h2", {}, t("mark.comments")),
     el("p", { class: "note" }, t("mark.comments_note")),
     el("h3", {}, t("mark.weak")), ...weak.map(comment),
-    el("h3", {}, t("mark.strong")), comment(strong),
+    ...strong.flatMap((i) => [el("h3", {}, t("mark.strong")), comment(i)]),
   ];
 }
 
@@ -176,7 +183,10 @@ function resultNodes() {
   }
   if (stage === "failed") {
     const retry = el("button", { type: "button", id: "retry" }, t("mark.retry"));
-    retry.addEventListener("click", send);
+    retry.addEventListener("click", () => {
+      send();
+      byId("mark").focus({ preventScroll: true });  // this button is gone
+    });
     return [notice("problem", t("mark.failed_title"), [t(`mark.failed_${job.code}`)], [retry])];
   }
   if (stage !== "done") return [];
@@ -191,26 +201,36 @@ function resultNodes() {
   ];
 }
 
+/** The buttons, drawn once for each language: a button that is drawn anew would lose the keyboard focus. */
 function drawExamples() {
   byId("example-row").hidden = examples.length === 0;
   byId("examples").replaceChildren(...examples.map((example, i) => {
-    const button = el("button", {
-      type: "button", class: "toggle", "aria-label": t("mark.example_n", { n: i + 1 }),
-      "aria-pressed": box.value === example.text,
-    }, String(i + 1));
+    const letter = String.fromCharCode(65 + i);  // figures would look like the marks
+    const button = el("button", { type: "button", class: "toggle", "aria-label": t("mark.example_n", { n: letter }) },
+      letter);
     button.addEventListener("click", () => {
       box.value = example.text;
       changed();
-      byId("examples").children[i].focus();  // drawn anew
     });
     return button;
   }));
 }
 
+/** What a screen reader hears: of a mark the label, the mark and the range only; any other message whole. */
+function say() {
+  const done = job?.stage === "done";
+  const parts = byId("result").querySelectorAll(done ? ".label, .mark, .range" : "h2, p");
+  const words = [...parts].map((part) => part.textContent).join(!done ? " " : language === "zh" ? "。" : ". ");
+  if (byId("said").textContent !== words) byId("said").textContent = words;  // said aloud once
+}
+
 function draw() {
-  drawExamples();
+  for (const [i, button] of [...byId("examples").children].entries()) {
+    button.setAttribute("aria-pressed", box.value === examples[i].text);
+  }
   byId("result").dataset.stage = job?.stage ?? "";
   byId("result").replaceChildren(...(job ? resultNodes() : []));
+  say();
   drawStatus();
 }
 
@@ -250,6 +270,7 @@ async function start() {
     language = lang;
     document.title = `${t("mark.title")} · ${t("site.name")}`;
     drawNote();
+    drawExamples();
     draw();
   });
   byId("mark-form").addEventListener("submit", (event) => {

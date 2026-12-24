@@ -11,9 +11,10 @@ import sys
 
 import pandas as pd
 
+from eval.figures import settings_for
 from marker.config import MARKS, ROOT, SEED, VAR
 from marker.data import load_overall
-from marker.decode import Settings, decide
+from marker.decode import decide
 from marker.textrules import count_words, odd_order, refusal
 
 RUN = "r06"  # the site's run
@@ -38,8 +39,7 @@ def choose(rows: list[dict]) -> list[dict]:
 
 def build() -> list[dict]:
     live = json.loads((ROOT / "web" / "settings.json").read_text(encoding="utf-8"))
-    settings = Settings(tuple(live["cuts"]), live["level"], live["handover_line"],
-                        tuple(map(tuple, live["stretch"])), tuple(live["bands"]))
+    settings = settings_for(live, {})
     essays = {essay.id: essay for essay in load_overall() if essay.split == "dev"}
     rows = []
     for row in pd.read_csv(MODEL_MARKS, dtype={"id": str}, encoding="utf-8").to_dict("records"):

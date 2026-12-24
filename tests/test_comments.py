@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from marker.config import MARKS, SKILLS
-from tests.test_strings import COLLOQUIAL, JOINED
+from tests.test_strings import COLLOQUIAL, COLLOQUIAL_WORDS, JOINED
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = json.loads((ROOT / "web" / "comments.json").read_text(encoding="utf-8"))
@@ -27,6 +27,19 @@ def test_the_english_is_short_and_no_text_is_used_twice():
 
 def test_the_chinese_is_written_chinese_and_spaced():
     assert [pair["zh"] for pair in PAIRS if set(pair["zh"]) & set(COLLOQUIAL) or JOINED.search(pair["zh"])] == []
+
+
+def test_no_colloquial_words():
+    assert [pair["zh"] for pair in PAIRS if any(word in pair["zh"] for word in COLLOQUIAL_WORDS)] == []
+
+
+def test_no_comment_states_a_plain_fact_about_the_essay():
+    """The model gives only the band and saw nothing in the essay, so every comment says how things usually are."""
+    comments = [pair for skill in SKILLS for pair in TABLE["skills"][skill]]
+    hedge = re.compile(r"\b(usually|often|tends?|may|sometimes)\b")
+    assert [pair["en"] for pair in comments if not hedge.search(pair["en"])] == []
+    assert [pair["zh"] for pair in comments
+            if not any(word in pair["zh"] for word in ("通常", "往往", "大多", "可能", "有時"))] == []
 
 
 def test_a_mark_description_names_the_rubric():
