@@ -1,12 +1,12 @@
 """Put the website together in site/: our pages and scripts, the results files, and, with a model, the two libraries,
-the model and its tokenizer."""
+the model and its tokenizer. From the command line, only the published model and tokenizer are accepted."""
 import argparse
 import hashlib
 import json
 import shutil
 from pathlib import Path
 
-from marker.config import RESULTS, ROOT
+from marker.config import RESULTS, ROOT, SIZE
 
 SITE = ROOT / "site"
 WEB = ROOT / "web"
@@ -19,6 +19,15 @@ LIBRARIES = (
     "@huggingface/tokenizers/dist/tokenizers.min.mjs",
 )
 TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")
+CHECKSUMS = ROOT / "data" / "checksums.json"
+# The results files that the pages read.
+NEEDED_RESULTS = ("targets", "new_topics", "overall", "comparison", "fairness", "language", "school", "bad_inputs",
+                  "browser_speed", "verdict_sim", "final.lock")
+
+
+def _sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def _published_name(model_path: Path) -> str:
@@ -26,16 +35,45 @@ def _published_name(model_path: Path) -> str:
     settings = WEB / "settings.json"
     if settings.is_file():
         model = json.loads(settings.read_text(encoding="utf-8"))["model"]
-        with model_path.open("rb") as file:
-            if model["sha256"] == hashlib.file_digest(file, "sha256").hexdigest():
-                return model["file"]
+        if model["sha256"] == _sha256(model_path):
+            return model["file"]
     return model_path.name
+
+
+def _check_inputs(model_path: Path | None, tokenizer_dir: Path | None) -> None:
+    """Stop, naming the file, before anything is emptied: a half-built site must never be published."""
+    needed = [RESULTS / f"{name}.json" for name in NEEDED_RESULTS]
+    if model_path is not None:
+        needed += [model_path, *(tokenizer_dir / name for name in TOKENIZER_FILES),
+                   *(NODE / library for library in LIBRARIES)]
+    for path in needed:
+        if not path.is_file():
+            raise SystemExit(f"The site was not built: {path.name} is missing ({path}).")
+    for path in needed[:len(NEEDED_RESULTS)]:
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            raise SystemExit(f"The site was not built: {path.name} can't be read.") from None
+
+
+def _check_published(model_path: Path, tokenizer_dir: Path) -> None:
+    """The model must be the file in web/settings.json and the tokenizer the one that was downloaded and tested."""
+    wanted = json.loads((WEB / "settings.json").read_text(encoding="utf-8"))["model"]["sha256"]
+    if _sha256(model_path) != wanted:
+        raise SystemExit(f"The site was not built: {model_path.name} is not the published model "
+                         "(web/settings.json has another SHA-256).")
+    checksums = json.loads(CHECKSUMS.read_text(encoding="utf-8"))
+    for name in TOKENIZER_FILES:
+        if _sha256(tokenizer_dir / name) != checksums[f"ettin-{SIZE}/{name}"]:
+            raise SystemExit(f"The site was not built: {name} is not the published tokenizer "
+                             "(data/checksums.json has another SHA-256).")
 
 
 def build(out_dir: Path, model_path: Path | None = None, tokenizer_dir: Path | None = None) -> None:
     """Without a model only the pages that need none work: the check page, for one."""
     if (model_path is None) != (tokenizer_dir is None):
         raise ValueError("give a model and its tokenizer together, or neither")
+    _check_inputs(model_path, tokenizer_dir)
     # Nothing from an earlier build may stay in the published folder. Only site/ is ever emptied.
     if out_dir.resolve() == SITE.resolve() and out_dir.exists():
         shutil.rmtree(out_dir)
@@ -54,9 +92,16 @@ def build(out_dir: Path, model_path: Path | None = None, tokenizer_dir: Path | N
     shutil.copy(model_path, out_dir / _published_name(model_path))
 
 
-if __name__ == "__main__":
+def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", type=Path, help="the .onnx file")
     parser.add_argument("--tokenizer", type=Path, help="the folder that holds tokenizer.json")
-    args = parser.parse_args()
+    args = parser.parse_args(arguments)
+    if args.model and args.tokenizer:
+        _check_inputs(args.model, args.tokenizer)
+        _check_published(args.model, args.tokenizer)
     build(SITE, args.model, args.tokenizer)
+
+
+if __name__ == "__main__":
+    main()

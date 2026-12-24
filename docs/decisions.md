@@ -9,6 +9,8 @@ From the `uk-pension-agent` repository at commit `d2e4cb0`:
 
 - `LICENSE`, unchanged.
 - `tests/test_repo_hygiene.py`, without the pattern for that project's own settings.
+- `.github/workflows/tests.yml` and `pages.yml`, with `npm ci`, and with the model and tokenizer downloaded from a release
+  and checked by their SHA-256.
 
 ## ONNX export
 
@@ -601,3 +603,14 @@ Reason: the choice has to survive a change of page, and nothing is stored on the
 Decision: when lines have 0 from both the teacher and the AI, the verdict box says how many and asks for blank scripts to
 be left out. None is left out by the page. The box doesn't say it under "too few essays to judge".
 Reason: blank scripts make any marker look better, but 0 is an ordinary mark on many scales.
+
+## The results page
+
+Decision: a figure has two decimals (shares are whole per cent, the time has one decimal). It gets more decimals when
+rounding would show a missed bar as met, or show a small figure as zero.
+Reason: a group 0.102 standard deviations away is over the limit of 0.10, and "0.10" would hide that.
+
+Decision: the site build stops, before it empties the old site, when a results file is missing. From the command line it
+also stops when the model or the tokenizer is not the tested file.
+Reason: a half-built or untested site must never be published. The measuring tools build with other model sizes, so the
+check of the hashes is on the command line only.

@@ -1,0 +1,10 @@
+{
+  "published_larger_models": {
+    "qwk_low": 0.784,
+    "qwk_high": 0.798,
+    "parameters_millions_at_least": 110,
+    "test_essays": 7421,
+    "source": "arXiv 2509.10417, Table 2",
+    "url": "https://arxiv.org/abs/2509.10417"
+  }
+}

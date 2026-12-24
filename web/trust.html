@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Can you trust it? · Marking Margin</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="trust.js"></script>
+</head>
+<body>
+  <header class="top" id="top"></header>
+  <main class="wrap">
+    <p id="old" class="error">If this line stays, your browser is too old for this page. <span lang="zh-Hant">如果一直看到這一行，代表瀏覽器太舊，未能顯示此頁。</span></p>
+    <h1 data-text="nav.trust"></h1>
+    <div id="report"></div>
+  </main>
+  <footer class="wrap foot" id="foot"></footer>
+</body>
+</html>

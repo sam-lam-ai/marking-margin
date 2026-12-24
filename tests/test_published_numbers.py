@@ -1,0 +1,124 @@
+"""The figures that the README and the results page show come from the results files, and the words next to them say
+no more than the figures do."""
+import copy
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from eval import report
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "eval" / "results"
+
+
+def read(name):
+    return json.loads((RESULTS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def rows_of(block):
+    return {line.split("|")[1].strip(): line for line in block.splitlines() if re.match(r"\| \d", line)}
+
+
+def test_the_block_shows_the_nine_targets_met_and_missed():
+    block = report.readme_block()
+    rows = rows_of(block)
+    assert list(rows) == ["1", "2", "3", "4", "5", "6a", "6b", "7a", "7b"]
+    assert [key for key, line in rows.items() if "**missed**" in line] == ["5"]
+    assert "met 8 of the 9 targets" in block and "23 December 2026" in block
+    assert "0.81 (0.81 to 0.82)" in rows["1"] and "0.11 (0.09 to 0.14)" in rows["5"]
+    assert "92% (91% to 92%)" in rows["6a"] and "-0.0002 (-0.002 to 0.001)" in rows["7a"]
+    assert "counting words alone: 0.73" in rows["3"]
+
+
+def test_the_block_follows_the_files():
+    found = report.load()
+    found["targets"][0].update(value=0.7, low=0.69, high=0.71, met=False)
+    block = report._block(found)
+    assert "met 7 of the 9 targets" in block and "0.70 (0.69 to 0.71)" in rows_of(block)["1"]
+
+
+@pytest.mark.parametrize("value, bar, met, at_most, shown", [
+    (0.1046, 0.10, False, True, "0.105"),   # 0.10 would look like a pass
+    (0.6961, 0.70, False, False, "0.696"),  # so would 0.70
+    (0.10, 0.10, True, True, "0.10"),
+    (0.8133, 0.78, True, False, "0.81"),
+    (-0.000249, 0.01, True, True, "-0.0002"),  # "0.00" would hide which way
+    (0.0, None, None, False, "0.00"),
+])
+def test_a_figure_never_looks_as_if_it_meets_a_bar_that_it_misses(value, bar, met, at_most, shown):
+    assert report.show(value, 2, bar, met, at_most) == shown
+
+
+def test_the_readme_holds_the_block():
+    readme = ROOT / "README.md"
+    if not readme.is_file():
+        pytest.skip("the README is not written yet")
+    found = re.search(r"<!-- results:start -->\n(.*?)\n<!-- results:end -->", readme.read_text(encoding="utf-8"), re.S)
+    assert found and found[1] == report.readme_block()
+
+
+# The texts of the results page. A result is never typed into one: the page puts it in from the results files.
+STRINGS = json.loads((ROOT / "web" / "strings.json").read_text(encoding="utf-8"))
+PAGE = ("tr.", "tg.", "topic.", "new.", "known.", "cmp.", "sure.", "grp.", "sk.", "cn.", "bad.", "lim.", "cr.")
+# The only digits those texts may hold: names, licences, school grades, and numbers fixed before the test.
+FIXED = [
+    r"ASAP 2\.0", r"PERSUADE 2\.0", r"CC BY(-NC)? 4\.0", r"95%", r"5%", r"90%", r"30%", r"8B", r"8-billion", r"80 億",
+    r"8 位元", r"8-bit", r"400[- ]?(word|字)", r"(grade |（)(6|8|10)( 年級|\))", r"under 200", r"少於 200", r"200 random", r"200 次",
+    r"0–20", r"0 to 20", r"0 至 20", r"\b0 means", r"\b1 means", r"\(1 is", r"0 is no", r"（1 代表", r"0 代表",
+    r"above 0\b", r"大於 0", r"高於 0", r"[Tt]argets? 1 and 5", r"目標 1 和 5", r"1 代表每次", r"多於 1 分", r"共 6 級", r"滿分 20 分",
+]
+
+
+def test_the_texts_of_the_results_page_hold_no_result():
+    left = {}
+    for lang, texts in STRINGS.items():
+        for key, text in texts.items():
+            if key.startswith(PAGE):
+                for allowed in FIXED:
+                    text = re.sub(allowed, "", text)
+                if re.search(r"\d", re.sub(r"\{\w+\}", "", text)):
+                    left[f"{lang} {key}"] = text
+    assert left == {}
+
+
+def test_the_texts_say_no_more_than_the_figures_do():
+    """Sentences on the page that say which way a figure points. If a figure changed, the sentence would have to."""
+    targets = {row["id"]: row for row in read("targets")}
+    new, overall = read("new_topics"), read("overall")
+    assert targets["2"]["met"] and targets["4"]["met"]                  # tg.mean_2, tg.mean_4
+    judged = [row for row in read("fairness")["overall"]["site_model"] if not row.get("too_small")]
+    over = [row["smd"] for row in judged if abs(row["smd"]) > targets["5"]["bar"]]
+    assert over and min(over) > 0                                       # tg.mean_5: "too high"
+    assert overall["smd"]["value"] > max(over) / 2                      # tg.mean_5: "most of the gap"
+    assert abs(targets["7a"]["value"]) < 0.001                          # tg.mean_7a: "hardly at all"
+    assert new["smd"]["high"] < 0                                       # new.low, new.advice
+    assert overall["by_length"][-1]["average_error"] > overall["by_length"][0]["average_error"]   # known.length
+    curve = new["handover_curve"]
+    assert min(point["qwk"] for point in curve) < curve[0]["qwk"]       # sure.qwk
+    assert curve[-1]["same"] > curve[0]["same"]                         # sure.intro, sure.teacher
+    assert read("comparison")["differences"]["new_topics_minus_word_count_new_topics"]["value"] > 0   # cmp.words_note
+
+
+def test_the_school_and_group_sentences_hold():
+    school = read("school")["curve"]
+    both = [row for row in school if row["topic"] == "all"]
+    assert all(row["words_qwk"] > row["qwk"] for row in both)           # cn.finding: "at every size"
+    most = max(row["n"] for row in both)
+    gaps = sorted(row["qwk"] - row["words_qwk"] for row in school if row["topic"] != "all" and row["n"] == most)
+    assert len(gaps) == 2 and gaps[0] < -0.03 and 0 < gaps[1] < 0.03    # "clearly worse", "a little better"
+    held = {row["value"]: row["handed_over"] for row in read("fairness")["overall"]["new_topic_marks"]
+            if row["group"] == "disability"}
+    assert held["Identified as having disability"] > held["Not identified as having disability"]   # grp.new_handed
+
+
+def test_what_gets_through_is_listed_as_the_results_list_it():
+    listed = [STRINGS["en"][f"bad.gets_{i}"] for i in range(len(read("bad_inputs")["known_to_get_through"]))]
+    assert listed == read("bad_inputs")["known_to_get_through"]
+    assert f"bad.gets_{len(listed)}" not in STRINGS["en"]
+
+
+def test_the_quoted_figures_are_used_by_their_source():
+    quoted = json.loads((ROOT / "web" / "quoted.json").read_text(encoding="utf-8"))["published_larger_models"]
+    assert (quoted["qwk_low"], quoted["qwk_high"], quoted["source"]) == (0.784, 0.798, "arXiv 2509.10417, Table 2")

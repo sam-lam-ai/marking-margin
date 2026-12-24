@@ -1,0 +1,42 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci
+      # The release model-v1 holds the 8-bit model and the two tokenizer files. They are not kept in git.
+      - run: gh release download model-v1 --dir var/release --pattern "*.onnx" --pattern "tokenizer*.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # The build stops, and nothing is published, if a file is missing or is not the tested one (by its SHA-256).
+      - run: >-
+          python build_site.py
+          --model "var/release/$(python -c 'import json; print(json.load(open("web/settings.json"))["model"]["file"])')"
+          --tokenizer var/release
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/
+      - id: deployment
+        uses: actions/deploy-pages@v4
