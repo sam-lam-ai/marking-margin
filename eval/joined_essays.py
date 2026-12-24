@@ -15,7 +15,6 @@ from eval.figures import settings_for
 from marker.config import ROOT, SEED, SIZE, VAR
 from marker.data import load_overall
 from marker.decode import decide
-from marker.infer import raw_many
 from marker.textrules import odd_order, refusal
 
 MODEL = VAR / "export" / "marker.int8.onnx"
@@ -56,6 +55,8 @@ def tally(found: list[dict]) -> dict:
 
 
 def build() -> dict:
+    from marker.infer import raw_many  # needs onnxruntime
+
     live = json.loads((ROOT / "web" / "settings.json").read_text(encoding="utf-8"))
     if hashlib.sha256(MODEL.read_bytes()).hexdigest() != live["model"]["sha256"]:
         raise SystemExit(f"{MODEL.name} is not the site's model")
