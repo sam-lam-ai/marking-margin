@@ -7,23 +7,25 @@ It is a second opinion, not a grade. It is for secondary-school English teachers
 marker before relying on it. It has not been tested in any UK or Hong Kong school.
 
 **Live demo:** https://sam-lam-ai.github.io/marking-margin/ (English and Traditional Chinese). It needs no account, and
-the essay stays on your device. The first visit downloads about 86 MB.
+the essay stays on your device. The first visit downloads about 86 MB. Only Chrome on a laptop has been tried.
 
 ## In short
 
-The model learned from essays by US students, marked by people. It was tested once, on essays kept out of its training,
-against nine targets set before training began. It met eight and missed one.
+The model is Ettin, an open text encoder with 68 million parameters, fine-tuned in PyTorch on essays by US students that
+people had marked. It runs in the browser with ONNX Runtime and no server. It was tested once, on other essays, against
+nine targets set before training began. It met eight and missed one.
 
 - **Topics it trained on: met.** Its agreement with the human marks was 0.81 on 7,411 test essays. The target was 0.78 (1
   is perfect, 0 is chance).
 - **New topics: met, but a word counter gets nearly as far.** Agreement was 0.77 with all five topics counted together,
   and from 0.48 to 0.81 on a single topic. The target was 0.70. A marker that only counts words reached 0.73 on the same
-  essays. Your essay is likely to be on a new topic, so this is the result that counts.
+  essays. Your essay is probably on a new topic, so this is the one that counts.
 - **Student groups: missed.** On topics it trained on, every group's average mark had to be within 0.10 standard
-  deviations (about a tenth of a mark) of the human average. Three of the 13 groups large enough to judge were marked too
-  high by more than that. The furthest off, by 0.11, were students who aren't economically disadvantaged.
+  deviations (about a tenth of a mark) of the human average. Three of the 13 groups large enough to judge were marked
+  too high by more than that.
 - **Chinese students' essays: no better than counting words.** This extra test, on 13,270 short letters and e-mails from
-  English exams in Beijing, had no target. It shows why a school should test any AI marker on its own students first.
+  English exams in Beijing, had no target. Most are shorter than any essay it learned its marks from. It shows why a
+  school should test any AI marker on its own students first.
 
 ![The marking page with an example essay: mark 4 out of 6, likely range 3 to 4, human mark 3](docs/mark-page.png)
 
@@ -63,11 +65,9 @@ On exam essays by high-school students in Beijing, with 200 essays marked by tea
 What limits these figures:
 
 - **New topics are marked too low,** most of all in the younger grades: by 0.36 standard deviations on the grade 8 topic
-  and 0.63 on the grade 6 topic. All 13 student groups were too low there, by more than 0.10. A school with other tasks
-  should expect shifted marks.
+  and 0.63 on the grade 6 topic. A school with other tasks should expect shifted marks.
 - **The ranges are wide.** On average they cover 2.05 of the six marks. On the grade 6 topic only 80% held the human mark.
-- **Target 2** compares the model with single raters. It learned from averaged scores, which are steadier, so it has an
-  advantage.
+- **Target 2** compares it with single raters, but it learned from averaged scores, which are steadier: an advantage.
 - **Qwen3-VL 8B** is an open model, used in a compressed version. It wasn't trained on this dataset, didn't see the task
   and answered with one digit. The table has its better result; the digits it wrote reached 0.34. Counting words beat it
   too: 0.69 on the same essays. It is one set-up, not AI marking in general.
@@ -80,8 +80,7 @@ each comparison can't show.
 ## How it works
 
 1. **Check the text.** Plain rules refuse a text that is too short, doesn't look like English or largely repeats itself.
-2. **Read the essay.** The model has 68 million parameters. It sees the essay and nothing else: no task, no name, no
-   background.
+2. **Read the essay.** The model sees the essay and nothing else: no task, no name, no background.
 3. **Give a mark.** The model gives each mark from 1 to 6 a probability. The average mark under these probabilities
    decides the mark shown.
 4. **Give a range.** The range starts at the mark and takes in neighbours until their probabilities add up to a set level
@@ -90,7 +89,7 @@ each comparison can't show.
    short, or the word order is odd. On new topics that is 27% of the test essays.
 
 Six language skills get a band each. [How it works, in plain words](docs/how-it-works.md) explains every part and what
-went wrong, including one slip before the test.
+went wrong.
 
 ## What it can't do
 
@@ -101,8 +100,7 @@ went wrong, including one slip before the test.
   shorter texts to the teacher. Stories and most other kinds were not tested.
 - **Ignore length.** When two practice essays on the same topic were pasted together, 93 of 126 pairs got a higher mark
   than the better essay alone.
-- **Spot every text that isn't an essay.** Of 60 unsuitable texts, 4 got a mark without a warning, although these texts
-  had helped to set the rules.
+- **Spot every text that isn't an essay.** Of 60 unsuitable texts, 4 got past the rules that they had helped to set.
 
 ## How to run it
 
@@ -134,8 +132,8 @@ The code is under the MIT licence ([LICENSE](LICENSE)), the model under
 endorsed this project:
 
 - Three sets of essays by Scott Crossley and others, CC BY 4.0: [ASAP 2.0](https://github.com/scrosseye/ASAP_2.0)
-  (training and testing the mark; the eight example essays),
-  [PERSUADE 2.0](https://github.com/scrosseye/persuade_corpus_2.0) (telling older ASAP 2.0 essays from newer ones) and
+  (training and testing the mark; the eight example essays), [PERSUADE
+  2.0](https://github.com/scrosseye/persuade_corpus_2.0) (telling older essays from newer) and
   [ELLIPSE](https://github.com/scrosseye/ELLIPSE-Corpus) (the six language scores)
 - [Chinese-Student-English-Essay](https://huggingface.co/datasets/Xiaochr/Chinese-Student-English-Essay), CC BY-NC 4.0:
   testing only, and only totals are published

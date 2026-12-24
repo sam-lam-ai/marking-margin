@@ -116,9 +116,10 @@ essays together; it was not worked out for each topic.
 - **Other published models,** of 110 million parameters or more, reached 0.784 to 0.798 on the same test file
   ([arXiv 2509.10417](https://arxiv.org/abs/2509.10417), Table 2; 7,421 essays, of which 10 near-copies of training essays
   are left out here). The paper doesn't say how its overall figure is worked out.
-- **The essays from Beijing** are short letters and e-mails to a friend, on two exam topics. They were a test only: none
-  was used for training, only totals are published, and there was no target. With both topics averaged, counting words did
-  slightly better at every number of essays marked first, from 20 to 200.
+- **The essays from Beijing** are short letters and e-mails to a friend, on two exam topics. Most are shorter than any
+  essay that the marks were learned from. They were a test only: none was used for training, only totals are published,
+  and there was no target. With both topics averaged, counting words did slightly better at every number of essays
+  marked first, from 20 to 200.
 
 ### How it was tested
 

@@ -199,3 +199,16 @@ def test_the_quoted_figures_are_used_by_their_source():
     winner = json.loads((ROOT / "web" / "quoted.json").read_text(encoding="utf-8"))["competition_winner"]
     assert (winner["qwk"], winner["year"], winner["share_of_test_essays"]) == (0.841, 2024, 0.7)
     assert winner["qwk"] > read("overall")["qwk"]["value"]              # known.winner: "did better"
+
+
+def test_the_pass_marks_borrowed_from_ets_are_the_ones_in_use():
+    """0.70, 0.15 and 0.10 in the targets and on the check page, and where the public documents say they come from."""
+    limits = json.loads((ROOT / "web" / "quoted.json").read_text(encoding="utf-8"))["automated_scoring_limits"]
+    assert (limits["qwk_at_least"], limits["smd_at_most"], limits["group_smd_at_most"]) == (0.7, 0.15, 0.1)
+    targets = {row["id"]: row for row in read("targets")}
+    assert (targets["3"]["bar"], targets["5"]["bar"]) == (limits["qwk_at_least"], limits["group_smd_at_most"])
+    assert "0.70" in STRINGS["en"]["rules.dont"] and "0.15" in STRINGS["en"]["rules.dont"]
+    for lang in ("en", "zh"):
+        assert "ETS" in STRINGS[lang]["rules.intro"] and "RR-15-03" in STRINGS[lang]["rules.intro"]
+    decisions = (ROOT / "docs" / "decisions.md").read_text(encoding="utf-8")
+    assert limits["url"] in decisions and "RR-15-03" in decisions

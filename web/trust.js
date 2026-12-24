@@ -158,7 +158,7 @@ function about(row) {
     }), []];
   }
   if (id === "6a") {
-    return [t("tg.measure_6a"), t("tg.mean_6a", { width: show(fresh.range_width, 1) }),
+    return [t("tg.measure_6a"), t("tg.mean_6a", { width: show(fresh.range_width, 2) }),
       byTopic(fresh.by_topic, (one) => one.ranges_held, row.bar, held)];
   }
   if (id === "6b") {

@@ -1,8 +1,8 @@
 # How it works, in plain words
 
 Marking Margin marks English essays in your browser, shows how far off its mark may be, and says when a teacher should
-look. This page explains how, without technical terms. The main results come from one test, on 23 December 2026. The
-[README](../README.md) and the [model card](../MODEL_CARD.md) have the tables.
+look. The main results come from one test, on 23 December 2026. The [README](../README.md) and the [model
+card](../MODEL_CARD.md) have the tables.
 
 ## How the model learned to mark
 
@@ -10,10 +10,9 @@ The starting point was a language model made by others, the Ettin encoder. It ha
 how English usually goes, but nothing about marks.
 
 It was then shown 16,307 essays by US students aged about 11 to 16, each with the mark from 1 to 6 that people had given
-it. They all argue a point from texts that the students had been given; stories and most other kinds of writing were not
+it. They all argue a point from texts that the students had been given. Stories and most other kinds of writing were not
 tested. For each essay the model made a guess and was told the mark, and after every 16 essays it was adjusted a little.
-It went through the whole pile four times. A new teacher learns in a similar way, from scripts that a colleague has
-already marked.
+It went through the whole pile four times.
 
 In the same way it learned six language skills, such as grammar and vocabulary, from 3,520 essays by English learners that
 two people had scored.
@@ -122,8 +121,9 @@ than the limit, because whole topics were. And a small gap on average doesn't sh
 
 ## Chinese students' essays
 
-The model was also tried on 13,270 English exam essays by high-school students in Beijing. They are short letters and
-e-mails to a friend, which teachers had marked from 0 to 20. None was used for training, and there was no target.
+The model was also tried on 13,270 English exam essays by high-school students in Beijing. They are letters and e-mails
+to a friend, most of them shorter than any essay that taught it marks. Teachers had marked them from 0 to 20. None was
+used for training, and there was no target.
 
 Teachers would have to mark some essays first, so that the model's marks can be read on their scale. This was tried with
 20, 50, 100 and 200 essays. Each time, with the two exam topics averaged, counting words did slightly better than the

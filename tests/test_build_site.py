@@ -41,6 +41,11 @@ def test_site_holds_nothing_from_an_earlier_build(tmp_path, monkeypatch):
     assert found == ["new.onnx", "page.html", "quoted.json", "results", "strings.json", "tokenizer", "vendor"]
 
 
+def test_the_tokenizer_library_keeps_its_licence(tmp_path, monkeypatch):
+    fake_build(tmp_path, monkeypatch, tmp_path / "site")
+    assert "@huggingface/tokenizers/LICENSE" in build_site.LIBRARIES and (tmp_path / "site" / "vendor" / "LICENSE").is_file()
+
+
 def test_no_other_folder_is_emptied(tmp_path, monkeypatch):
     fake_build(tmp_path, monkeypatch, tmp_path / "elsewhere")
     assert (tmp_path / "elsewhere" / "old.onnx").exists()
@@ -142,6 +147,10 @@ def test_every_page_and_result_is_in_the_built_site(site):
         assert (site / "results" / path.name).read_bytes() == path.read_bytes(), path.name
 
 
+def test_the_footer_leads_to_the_code(site):
+    assert 'href: "https://github.com/sam-lam-ai/marking-margin"' in (site / "app.js").read_text(encoding="utf-8")
+
+
 def test_every_page_carries_the_content_policy(site):
     pages = list(site.glob("*.html"))
     assert len(pages) == 3
@@ -155,7 +164,8 @@ def test_no_page_or_script_holds_an_outside_address_except_the_credits(site):
     """The one other address is the name of the SVG language, which is never fetched."""
     allowed = {"trust.js": {address for address in re.findall(r'"(https://(?:github\.com|huggingface\.co|creativecommons\.org)/[^"]+)"',
                                                               (SOURCE_WEB / "trust.js").read_text(encoding="utf-8"))},
-               "charts.js": {"http://www.w3.org/2000/svg"}}
+               "charts.js": {"http://www.w3.org/2000/svg"},
+               "app.js": {"https://github.com/sam-lam-ai/marking-margin"}}
     assert len(allowed["trust.js"]) == 6
     for path in [*site.glob("*.html"), *site.glob("*.js"), *site.glob("*.css"), site / "strings.json"]:
         found = set(re.findall(r"(?:https?:)?//[\w.-]+\.\w+[^\s\"'`)<]*", path.read_text(encoding="utf-8")))

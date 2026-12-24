@@ -17,6 +17,7 @@ LIBRARIES = (
     "onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
     "onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
     "@huggingface/tokenizers/dist/tokenizers.min.mjs",
+    "@huggingface/tokenizers/LICENSE",  # Apache 2.0 asks for its text beside every copy
 )
 TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")
 CHECKSUMS = ROOT / "data" / "checksums.json"

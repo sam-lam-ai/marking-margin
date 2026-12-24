@@ -43,7 +43,8 @@ function frame(strings, lang, change) {
     el("nav", { "aria-label": strings["nav.label"] }, links),
   ]));
   document.getElementById("foot").replaceChildren(
-    el("p", {}, strings["foot.data"]), el("p", {}, strings["foot.licence"]));
+    el("p", {}, strings["foot.data"]), el("p", {}, strings["foot.licence"]),
+    el("p", {}, [el("a", { href: "https://github.com/sam-lam-ai/marking-margin" }, strings["foot.code"])]));
 }
 
 /**

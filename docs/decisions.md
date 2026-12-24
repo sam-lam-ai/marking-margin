@@ -485,6 +485,15 @@ dev, target 1's figure is 0.81 together and 0.77 as a mean; on look 1, target 3'
 both bars, so the results show each topic beside the total. Target 6a is an average too: in look 1 the lowest topic had
 78.4%. On dev target 5 was missed: -0.12 for English learners.
 
+The design is not in this repository, so the history shows these bars only from 23 December, before the final run.
+
+Where the bars come from: 0.70 (target 3) and 0.10 for every student group (target 5) are limits that ETS, a large US
+testing organisation, set for its own automated scoring
+([research report RR-15-03](https://files.eric.ed.gov/fulltext/EJ1109680.pdf), pages 5 to 7), and so are the 0.70 and
+the 0.15 of the check page. 0.78 (target 1) lies just below the lowest figure that one paper gives for models with 110
+million parameters or more (0.784, [arXiv 2509.10417](https://arxiv.org/abs/2509.10417)). The other bars are this
+project's own choice.
+
 ## The final run
 
 One command, `python -m eval.final_run --run`, opens the test files, once, for their essays and marks. Before it,
@@ -535,8 +544,8 @@ the practice rows; nothing from the test rows was used, printed or saved.
 
 ## The check page
 
-The rules of the verdict are those of the design. The decisions below are about reading a pasted table, so that a verdict
-is not worked out from a table that was misread.
+The page shows the rules of the verdict under "How the verdict is decided". The decisions below are about reading a
+pasted table, so that a verdict is not worked out from a table that was misread.
 
 Decision: the verdict is held back until the visitor confirms the columns when they are a guess. That is: a header that
 doesn't name exactly one teacher's and one AI column; more than four columns without a header; four columns without a
@@ -612,6 +621,9 @@ Reason: the choice has to survive a change of page, and nothing is stored on the
 Decision: when lines have 0 from both the teacher and the AI, the verdict box says how many and asks for blank scripts to
 be left out. None is left out by the page. The box doesn't say it under "too few essays to judge".
 Reason: blank scripts make any marker look better, but 0 is an ordinary mark on many scales.
+
+Not tried: tables copied straight from Excel or Google Sheets (the tests paste text with tabs). The three pages have been
+tried in Chrome on Windows only, at the width of a phone too, but not on a phone, in Safari or in Firefox.
 
 ## The results page
 

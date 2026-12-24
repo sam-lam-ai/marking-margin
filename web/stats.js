@@ -108,7 +108,7 @@ export function boot(fn, columns, { times = 2000, seed = 7 } = {}) {
   return [percentile(values, 0.025), percentile(values, 0.975)];
 }
 
-// The check page: what a school's own marks say about its AI marker (design, section 8.3).
+// The check page: what a school's own marks say about its AI marker.
 
 const NO_FIGURE = { value: null, low: null, high: null };
 

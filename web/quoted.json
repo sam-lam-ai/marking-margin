@@ -14,6 +14,13 @@
     "source": "Kaggle, Automated Essay Scoring 2.0, private leaderboard",
     "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/leaderboard"
   },
+  "automated_scoring_limits": {
+    "qwk_at_least": 0.7,
+    "smd_at_most": 0.15,
+    "group_smd_at_most": 0.1,
+    "source": "ETS Research Report RR-15-03 (2015), pages 5 to 7",
+    "url": "https://files.eric.ed.gov/fulltext/EJ1109680.pdf"
+  },
   "rater_agreement": {
     "url": "https://zenodo.org/records/14781349"
   }
